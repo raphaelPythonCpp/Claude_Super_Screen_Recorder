@@ -1,0 +1,786 @@
+'use strict';
+// Processus principal : fenêtres, appels des fenêtres (IPC), capture d'écran, enregistrements.
+// L'interface est décrite dans ARCHITECTURE.md ; l'encodage est dans src/main/export.js.
+const fs = require('node:fs');
+const path = require('node:path');
+const electron = require('electron');
+const exporter = require('./src/main/export.js');
+const { createStore } = require('./src/main/recordings.js');
+
+// electron.screen, .session et .desktopCapturer ne sont lus qu'une fois l'application prête.
+const { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, shell } = electron;
+
+const TITLE = 'Super Screen Recorder';
+const MAX_PNG = 512 * 1024 * 1024;
+const MAX_POINTS = 200000;
+const DEFAULT_BRUSH = { color: '#ff3b30', width: 5, mode: 'pass' };
+const THEMES = ['system', 'light', 'dark'];
+// Fond des fenêtres avant l'affichage de la page, [clair, sombre] : pas d'éclair blanc en sombre.
+const BACKGROUNDS = {
+  main: ['#f3f3f3', '#202020'],
+  editor: ['#f3f3f3', '#202020'],
+  toolbar: ['#f9f9f9', '#2c2c2c'],
+};
+const VEIL = { // fenêtre transparente sans cadre couvrant un écran
+  frame: false, transparent: true, backgroundColor: '#00000000', resizable: false, movable: false,
+  minimizable: false, maximizable: false, fullscreenable: false, skipTaskbar: true, hasShadow: false,
+  thickFrame: false, enableLargerThanScreen: true, alwaysOnTop: true,
+};
+
+const windows = new Map(); // id de webContents -> { kind, win, loaded, ... }
+const exportsRunning = new Map(); // id de session -> { controller, part }
+const savedPaths = new Set(); // seuls fichiers que showInFolder accepte
+let store = null;
+let mainWindow = null;
+let selection = null; // { resolve, windows, restoreMain }
+let draw = null; // { region, brush, overlay, toolbar }
+let pendingCapture = null; // { owner, source, systemAudio }
+
+// ---------- fenêtres ----------
+
+const background = (kind) => BACKGROUNDS[kind][nativeTheme.shouldUseDarkColors ? 1 : 0];
+
+function createWindow(kind, options, page) {
+  const win = new BrowserWindow({
+    title: TITLE,
+    show: false,
+    ...(BACKGROUNDS[kind] && { backgroundColor: background(kind) }),
+    ...options,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      spellcheck: false,
+      // la fenêtre principale enregistre même réduite ou masquée
+      backgroundThrottling: kind !== 'main',
+    },
+  });
+  const key = win.webContents.id;
+  const info = { kind, win };
+  windows.set(key, info);
+  win.on('closed', () => windows.delete(key));
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.on('will-navigate', (event) => event.preventDefault());
+  info.loaded = win.loadFile(path.join(__dirname, 'src', page));
+  info.loaded.catch((error) => console.error(`${page} : ${error.message}`));
+  return info;
+}
+
+const alive = (win) => Boolean(win) && !win.isDestroyed();
+
+function createMainWindow() {
+  const area = electron.screen.getPrimaryDisplay().workAreaSize;
+  // tailles du contenu (la barre de titre s'ajoute) ; il n'y a pas de barre de menu
+  const height = Math.min(590, area.height - 40);
+  const info = createWindow('main', {
+    width: Math.min(860, area.width),
+    height,
+    minWidth: Math.min(760, area.width),
+    minHeight: Math.min(480, height),
+    useContentSize: true,
+  }, 'ui/index.html');
+  mainWindow = info.win;
+  mainWindow.setContentProtection(true); // absente des captures et des vidéos
+  mainWindow.once('ready-to-show', () => mainWindow.show());
+  mainWindow.on('close', confirmClose);
+  info.win.webContents.on('render-process-gone', (_event, details) => {
+    // hors de l'événement : recharger pendant celui-ci n'est pas sûr
+    if (details.reason !== 'clean-exit') setImmediate(() => recoverMain(info.win));
+  });
+  mainWindow.on('closed', () => {
+    mainWindow = null;
+    release();
+  });
+}
+
+function confirmClose(event) {
+  const exporting = [...exportsRunning.values()].some((running) => running.part);
+  const unsaved = store.unsaved(); // faux si le fichier brut a déjà été enregistré
+  if (!unsaved && !exporting) return;
+  const choice = dialog.showMessageBoxSync(mainWindow, {
+    type: 'warning',
+    title: TITLE,
+    message: exporting ? 'Un export est en cours.' : "Une vidéo n'est pas encore enregistrée.",
+    detail: unsaved ? 'Quitter maintenant la supprime définitivement.' : 'Quitter maintenant l’interrompt.',
+    buttons: [exporting ? "Continuer l'export" : 'Revenir', unsaved ? 'Quitter et supprimer la vidéo' : 'Quitter'],
+    defaultId: 0,
+    cancelId: 0,
+    noLink: true,
+  });
+  if (choice !== 1) event.preventDefault();
+}
+
+let lastCrash = 0;
+
+// La page principale a planté : elle est rechargée, et la vidéo qu'elle avait en cours (déjà sur
+// le disque) est proposée en fichier brut. Elle n'est supprimée que sur demande.
+async function recoverMain(win) {
+  if (!alive(win)) return;
+  closeSelection(null);
+  closeDraw();
+  pendingCapture = null;
+  const again = Date.now() - lastCrash < 10000; // pas de rechargement en boucle
+  lastCrash = Date.now();
+  if (!again) win.webContents.reload();
+  // un export en cours continue dans le processus principal ; s'il n'aboutit pas, recExport reprend la main
+  for (const session of store.all()) if (exportsRunning.has(session.id)) session.orphan = true;
+  for (const session of store.all().filter((s) => !exportsRunning.has(s.id) && !s.rawSaved)) {
+    await store.flush(session.id);
+    if (session.bytes.screen > 0) await offerOrphan(win, session);
+  }
+}
+
+// Vidéo que la page ne peut plus reprendre : fichier brut, ou suppression demandée.
+async function offerOrphan(win, session) {
+  while (alive(win)) {
+    const { response } = await dialog.showMessageBox(win, {
+      type: 'warning',
+      title: TITLE,
+      message: 'L’application a rencontré un problème. La vidéo en cours est conservée.',
+      detail: 'Vous pouvez l’enregistrer en fichier brut (.webm) : tout l’écran, sans recadrage ni vitesse.',
+      buttons: ['Enregistrer le fichier brut…', 'Supprimer la vidéo'],
+      defaultId: 0,
+      cancelId: 0,
+      noLink: true,
+    });
+    if (response === 1 || await saveRaw(win, session)) {
+      await store.remove(session.id);
+      return;
+    }
+  }
+}
+
+// Arrête tout et supprime les temporaires (fermeture de la fenêtre principale ou de l'application).
+function release() {
+  closeSelection(null);
+  closeDraw();
+  pendingCapture = null;
+  for (const running of exportsRunning.values()) {
+    running.controller.abort();
+    if (running.part) {
+      // recursive : sans lui, Node ignore les nouveaux essais (ffmpeg tient encore le fichier un instant)
+      try {
+        fs.rmSync(running.part, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+      } catch { /* occupé */ }
+    }
+  }
+  store?.removeAllSync();
+}
+
+// ---------- thème ----------
+
+// Toutes les fenêtres suivent par « prefers-color-scheme ». Le choix est aussi gardé ici pour être
+// appliqué avant la création de la première fenêtre.
+const themeFile = () => path.join(app.getPath('userData'), 'theme');
+
+function setTheme(theme) {
+  if (!THEMES.includes(theme)) throw new Error('Thème inconnu');
+  nativeTheme.themeSource = theme;
+  try { fs.writeFileSync(themeFile(), theme); } catch (error) { console.error(error.message); }
+}
+
+function loadTheme() {
+  let theme = null;
+  try { theme = fs.readFileSync(themeFile(), 'utf8'); } catch { /* pas encore choisi : auto */ }
+  if (THEMES.includes(theme)) nativeTheme.themeSource = theme;
+}
+
+function paintBackgrounds() {
+  for (const { kind, win } of windows.values()) {
+    if (BACKGROUNDS[kind] && alive(win)) win.setBackgroundColor(background(kind));
+  }
+}
+
+// ---------- écrans ----------
+
+function listDisplays() {
+  const primary = electron.screen.getPrimaryDisplay().id;
+  return electron.screen.getAllDisplays().map((display, index) => ({
+    id: String(display.id),
+    label: display.label ? `Écran ${index + 1} (${display.label})` : `Écran ${index + 1}`,
+    bounds: { ...display.bounds },
+    scaleFactor: display.scaleFactor,
+    primary: display.id === primary,
+  }));
+}
+
+function findDisplay(id) {
+  const display = electron.screen.getAllDisplays().find((d) => String(d.id) === id);
+  if (!display) throw new Error('Écran introuvable');
+  return display;
+}
+
+// Les dimensions en pixels logiques sont arrondies : à une échelle autre que 100 %, on revient à
+// la dimension paire la plus proche (les écrans ont des dimensions paires).
+function physicalSize({ bounds, scaleFactor }) {
+  const side = (value) => (scaleFactor === 1 ? value : 2 * Math.round(value * scaleFactor / 2));
+  return { width: side(bounds.width), height: side(bounds.height) };
+}
+
+// Source de capture d'un écran. Sous Windows, display_id est parfois vide ou différent de l'id de
+// l'écran : on se rabat alors sur le format de l'image, puis sur le rang parmi les écrans restants.
+async function findSource(display, thumbnailSize) {
+  const sources = await electron.desktopCapturer.getSources({ types: ['screen'], thumbnailSize });
+  const exact = sources.find((s) => s.display_id === String(display.id));
+  if (exact) return exact;
+  const displays = electron.screen.getAllDisplays();
+  const freeDisplays = displays.filter((d) => !sources.some((s) => s.display_id === String(d.id)));
+  const freeSources = sources.filter((s) => !displays.some((d) => String(d.id) === s.display_id));
+  const ratio = display.bounds.width / display.bounds.height;
+  const sameShape = freeSources.filter((s) => {
+    const { width, height } = s.thumbnail.getSize();
+    return height > 0 && Math.abs(width / height / ratio - 1) < 0.02;
+  });
+  if (sameShape.length === 1) return sameShape[0];
+  if (freeSources.length === freeDisplays.length) {
+    const source = freeSources[freeDisplays.findIndex((d) => d.id === display.id)];
+    if (source) return source;
+  }
+  throw new Error('Capture de cet écran impossible');
+}
+
+async function screenshot(displayId) {
+  const display = findDisplay(displayId);
+  const { thumbnail } = await findSource(display, physicalSize(display));
+  if (thumbnail.isEmpty()) throw new Error('La capture a rendu une image vide');
+  return thumbnail.toPNG();
+}
+
+// ---------- choix de la zone ----------
+
+const unit = (value) => {
+  if (typeof value !== 'number' || !Number.isFinite(value)) throw new Error('Zone invalide');
+  return Math.min(1, Math.max(0, value));
+};
+
+// Copie vérifiée d'une Region (coordonnées normalisées).
+function cleanRegion(region) {
+  if (!region || typeof region !== 'object' || !region.bbox || typeof region.displayId !== 'string'
+    || (region.shape !== 'rect' && region.shape !== 'free')) throw new Error('Zone invalide');
+  const x = unit(region.bbox.x);
+  const y = unit(region.bbox.y);
+  const w = Math.min(unit(region.bbox.w), 1 - x);
+  const h = Math.min(unit(region.bbox.h), 1 - y);
+  if (w <= 0 || h <= 0) throw new Error('Zone vide');
+  const clean = { displayId: region.displayId, shape: region.shape, bbox: { x, y, w, h } };
+  if (region.shape === 'free') {
+    const { points } = region;
+    if (!Array.isArray(points) || points.length < 3 || points.length > MAX_POINTS
+      || !points.every(Array.isArray)) throw new Error('Zone invalide');
+    clean.points = points.map((p) => [unit(p[0]), unit(p[1])]);
+  }
+  return clean;
+}
+
+function cleanSelectOptions(options) {
+  if (!options || (options.shape !== 'rect' && options.shape !== 'free')) throw new Error('Forme invalide');
+  const clean = { shape: options.shape };
+  if (options.size) {
+    const { w, h } = options.size;
+    if (![w, h].every((v) => Number.isInteger(v) && v >= 1 && v <= 100000)) throw new Error('Taille invalide');
+    clean.size = { w, h };
+  }
+  return clean;
+}
+
+// Une fenêtre par écran ; la première réponse les ferme toutes.
+function selectRegion(options) {
+  const clean = cleanSelectOptions(options);
+  closeSelection(null);
+  const displays = options.displayId === undefined || options.displayId === null
+    ? electron.screen.getAllDisplays() : [findDisplay(options.displayId)];
+  const cursor = electron.screen.getDisplayNearestPoint(electron.screen.getCursorScreenPoint()).id;
+
+  return new Promise((resolve) => {
+    const current = { resolve, windows: [], restoreMain: alive(mainWindow) && mainWindow.isVisible() };
+    selection = current;
+    if (current.restoreMain) mainWindow.hide(); // pour voir ce qu'elle cache
+    const abandon = () => { if (selection === current) closeSelection(null); };
+
+    for (const display of displays) {
+      const info = createWindow('select', { ...VEIL, ...display.bounds }, 'select/select.html');
+      const { win } = info;
+      info.options = { ...clean, displayId: String(display.id) };
+      current.windows.push(win);
+      win.setAlwaysOnTop(true, 'screen-saver');
+      win.once('ready-to-show', () => {
+        if (selection !== current) return;
+        win.setBounds(display.bounds); // Windows se trompe parfois quand les écrans ont des échelles différentes
+        win.show();
+        if (display.id === cursor || displays.length === 1) win.focus();
+      });
+      win.webContents.on('before-input-event', (_event, input) => {
+        if (input.type === 'keyDown' && input.key === 'Escape') abandon();
+      });
+      // une page en panne ne doit pas laisser un voile sur l'écran
+      win.webContents.on('render-process-gone', abandon);
+      win.on('closed', abandon);
+      info.loaded.catch(abandon);
+    }
+  });
+}
+
+function closeSelection(region) {
+  const current = selection;
+  if (!current) return;
+  selection = null;
+  for (const win of current.windows) if (alive(win)) win.destroy();
+  if (current.restoreMain && alive(mainWindow)) mainWindow.show();
+  // le temps que Windows efface le voile, avant une éventuelle capture
+  setTimeout(() => current.resolve(region), 200);
+}
+
+function selectDone(info, region) {
+  if (!selection || !selection.windows.includes(info.win)) return;
+  let clean = null;
+  if (region) {
+    try {
+      clean = cleanRegion({ ...region, displayId: info.options.displayId });
+    } catch (error) {
+      console.error(error.message);
+    }
+  }
+  closeSelection(clean);
+}
+
+// ---------- pinceau en direct ----------
+
+async function showDrawOverlay(region) {
+  const clean = cleanRegion(region);
+  const display = findDisplay(clean.displayId);
+  closeDraw();
+  const current = { region: clean, brush: { ...DEFAULT_BRUSH } };
+  draw = current;
+
+  // calque filmé : il ne prend pas le clavier à l'application montrée
+  const overlay = createWindow('overlay', { ...VEIL, ...display.bounds, focusable: false }, 'draw/overlay.html');
+  current.overlay = overlay.win;
+  overlay.win.setAlwaysOnTop(true, 'screen-saver');
+  overlay.win.setIgnoreMouseEvents(true, { forward: true });
+
+  const area = display.workArea;
+  const width = Math.min(680, area.width); // sur une ligne ; en dessous de 620, toolbar.css resserre
+  const toolbar = createWindow('toolbar', {
+    parent: overlay.win, // reste au-dessus du calque
+    x: Math.round(area.x + (area.width - width) / 2),
+    y: area.y + 8,
+    width,
+    height: 48,
+    useContentSize: true,
+    frame: false,
+    resizable: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    skipTaskbar: true,
+    alwaysOnTop: true,
+  }, 'draw/toolbar.html');
+  current.toolbar = toolbar.win;
+  toolbar.win.setContentProtection(true); // non filmée
+  toolbar.win.setAlwaysOnTop(true, 'screen-saver');
+
+  // différé : détruire une fenêtre pendant l'événement de fermeture de sa mère fait planter Electron
+  const lost = () => setImmediate(() => { if (draw === current) dropDraw(); });
+  for (const win of [overlay.win, toolbar.win]) {
+    win.on('closed', lost);
+    win.webContents.on('render-process-gone', lost);
+  }
+  try {
+    await Promise.all([overlay.loaded, toolbar.loaded]);
+  } catch (error) {
+    if (draw !== current) return; // désactivé avant la fin du chargement
+    closeDraw();
+    throw new Error(`Pinceau indisponible : ${error.message}`);
+  }
+  if (draw !== current) return;
+  overlay.win.setBounds(display.bounds);
+  // comme le calque : Windows se trompe parfois de taille entre des écrans d'échelles différentes
+  toolbar.win.setContentBounds({ x: Math.round(area.x + (area.width - width) / 2), y: area.y + 8, width, height: 48 });
+  overlay.win.showInactive();
+  toolbar.win.showInactive();
+  toolbar.win.moveTop();
+  overlay.win.webContents.send('brush', current.brush);
+}
+
+function closeDraw() {
+  const current = draw;
+  if (!current) return;
+  draw = null;
+  for (const win of [current.toolbar, current.overlay]) if (alive(win)) win.destroy();
+}
+
+// Fermeture que la fenêtre principale n'a pas demandée : elle relève son bouton « Pinceau ».
+function dropDraw() {
+  if (!draw) return;
+  closeDraw();
+  if (alive(mainWindow)) mainWindow.webContents.send('drawClosed');
+}
+
+function setBrush(brush) {
+  if (!draw) return;
+  if (!brush || !/^#[0-9a-f]{6}$/i.test(brush.color) || !['draw', 'erase', 'pass'].includes(brush.mode)
+    || typeof brush.width !== 'number' || !(brush.width > 0 && brush.width <= 500)) {
+    throw new Error('Pinceau invalide');
+  }
+  draw.brush = { color: brush.color, width: brush.width, mode: brush.mode };
+  if (!alive(draw.overlay)) return;
+  draw.overlay.setIgnoreMouseEvents(brush.mode === 'pass', { forward: true });
+  draw.overlay.webContents.send('brush', draw.brush);
+  if (alive(draw.toolbar)) draw.toolbar.moveTop();
+}
+
+function drawCommand(command) {
+  if (command !== 'undo' && command !== 'clear') throw new Error('Commande inconnue');
+  if (draw && alive(draw.overlay)) draw.overlay.webContents.send('drawCommand', command);
+}
+
+// ---------- images et fichiers ----------
+
+function pngBuffer(png) {
+  if (!exporter.isPng(png) || png.byteLength > MAX_PNG || png.byteLength < 24) throw new Error('Image PNG invalide');
+  return Buffer.from(png.buffer, png.byteOffset, png.byteLength);
+}
+
+async function openEditor(png) {
+  const image = Buffer.from(pngBuffer(png));
+  const near = alive(mainWindow) ? electron.screen.getDisplayMatching(mainWindow.getBounds())
+    : electron.screen.getPrimaryDisplay();
+  const area = near.workArea;
+  // largeur et hauteur de l'image : en-tête IHDR
+  const fit = (pixels, margin, min, max) => Math.min(max, Math.max(min, Math.round(pixels / near.scaleFactor) + margin));
+  const width = fit(image.readUInt32BE(16), 40, Math.min(900, area.width), Math.round(area.width * 0.9));
+  const height = fit(image.readUInt32BE(20), 110, Math.min(600, area.height), Math.round(area.height * 0.9));
+  const info = createWindow('editor', {
+    width,
+    height,
+    x: Math.round(area.x + (area.width - width) / 2),
+    y: Math.round(area.y + (area.height - height) / 2),
+    minWidth: Math.min(640, area.width),
+    minHeight: Math.min(400, area.height),
+  }, 'editor/editor.html');
+  info.win.setContentProtection(true); // absente de la capture suivante
+  info.image = image;
+  info.kept = false; // enregistrée ou copiée depuis le dernier dessin
+  info.changes = 0;
+  info.win.once('ready-to-show', () => info.win.show());
+  info.win.on('close', (event) => {
+    if (info.kept) return;
+    const choice = dialog.showMessageBoxSync(info.win, {
+      type: 'warning',
+      title: TITLE,
+      message: 'Cette capture n’est ni enregistrée ni copiée.',
+      detail: 'La fermer maintenant la perd définitivement.',
+      buttons: ['Revenir', 'Fermer sans la garder'],
+      defaultId: 0,
+      cancelId: 0,
+      noLink: true,
+    });
+    if (choice !== 1) event.preventDefault();
+  });
+  try {
+    await info.loaded;
+  } catch (error) {
+    if (alive(info.win)) info.win.destroy(); // une fenêtre invisible empêcherait de quitter
+    throw new Error(`Éditeur indisponible : ${error.message}`);
+  }
+}
+
+function stamp(date = new Date()) {
+  const two = (value) => String(value).padStart(2, '0');
+  return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())} `
+    + `${two(date.getHours())}-${two(date.getMinutes())}-${two(date.getSeconds())}`;
+}
+
+async function askSavePath(win, folder, name, extension, label) {
+  let directory;
+  try {
+    directory = app.getPath(folder);
+  } catch {
+    directory = app.getPath('home');
+  }
+  const { canceled, filePath } = await dialog.showSaveDialog(win, {
+    title: 'Enregistrer sous',
+    defaultPath: path.join(directory, `${name} ${stamp()}.${extension}`),
+    filters: [{ name: label, extensions: [extension] }],
+    properties: ['showOverwriteConfirmation', 'createDirectory'],
+  });
+  if (canceled || !filePath) return null;
+  return filePath.toLowerCase().endsWith(`.${extension}`) ? filePath : `${filePath}.${extension}`;
+}
+
+function editorChanged(info) {
+  info.changes += 1;
+  info.kept = false;
+}
+
+async function savePng(info, png) {
+  const data = pngBuffer(png);
+  const { changes } = info;
+  const target = await askSavePath(info.win, 'pictures', 'Capture', 'png', 'Image PNG');
+  if (!target) return null;
+  await fs.promises.writeFile(target, data);
+  savedPaths.add(path.resolve(target));
+  info.kept = changes === info.changes;
+  return target;
+}
+
+async function copyPng(info, png) {
+  const data = new Blob([pngBuffer(png)], { type: 'image/png' });
+  const { changes } = info;
+  await electron.clipboard.write([new electron.ClipboardItem({ 'image/png': data })]);
+  info.kept = changes === info.changes;
+}
+
+function showInFolder(file) {
+  if (typeof file !== 'string' || !savedPaths.has(path.resolve(file))) throw new Error('Fichier inconnu');
+  shell.showItemInFolder(path.resolve(file));
+}
+
+// ---------- vidéo ----------
+
+async function prepareCapture(info, options) {
+  const display = findDisplay(options?.displayId);
+  const source = await findSource(display, { width: 160, height: 160 });
+  pendingCapture = { owner: info.win.webContents.id, source, systemAudio: options.systemAudio === true };
+}
+
+// Fichier tenu un instant par un antivirus, un lecteur vidéo, une synchronisation…
+const BUSY = new Set(['EPERM', 'EBUSY', 'EACCES']);
+
+async function renameWhenFree(from, to, delays) {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      await fs.promises.rename(from, to);
+      return;
+    } catch (error) {
+      if (!BUSY.has(error.code) || attempt >= delays.length) throw error;
+      await new Promise((resolve) => setTimeout(resolve, delays[attempt]));
+    }
+  }
+}
+
+// « nom.ext », ou « nom (2).ext »… : le premier qui n'existe pas.
+function freeName(file, first = 2) {
+  const { dir, name, ext } = path.parse(file);
+  let candidate;
+  for (let n = first; ; n += 1) {
+    candidate = path.join(dir, `${name} (${n})${ext}`);
+    if (!fs.existsSync(candidate)) return candidate;
+  }
+}
+
+// Remplace la cible ; si elle reste occupée (lecteur vidéo), écrit à côté sans rien écraser.
+async function moveIntoPlace(part, target) {
+  try {
+    await renameWhenFree(part, target, [100, 200, 400, 800]);
+    return target;
+  } catch { /* occupé */ }
+  // Si la cible n'existe pas, c'est le .partiel qui est tenu (antivirus) : on insiste sur le nom choisi.
+  const other = fs.existsSync(target) ? freeName(target) : target;
+  try {
+    await renameWhenFree(part, other, [200, 400, 800, 1600, 3200, 3200]);
+    return other;
+  } catch (error) {
+    throw new Error(`Vidéo encodée mais non renommée, elle est ici : ${part} (${error.message})`);
+  }
+}
+
+// Copie de l'enregistrement tel quel (issue de secours). Rend le chemin, ou null si annulé ou raté.
+async function saveRaw(win, session) {
+  const target = await askSavePath(win, 'videos', 'Vidéo brute', 'webm', 'Vidéo WebM');
+  if (!target) return null;
+  try {
+    await fs.promises.copyFile(session.files.screen, target);
+    savedPaths.add(path.resolve(target));
+    if (session.bytes.webcam > 0) {
+      let camera = `${target.slice(0, -'.webm'.length)} (webcam).webm`;
+      if (fs.existsSync(camera)) camera = freeName(camera);
+      await fs.promises.copyFile(session.files.webcam, camera);
+    }
+  } catch (error) {
+    await dialog.showMessageBox(win, {
+      type: 'error', title: TITLE, message: 'Le fichier brut n’a pas pu être enregistré.', detail: error.message,
+    });
+    return null;
+  }
+  session.rawSaved = true;
+  return target;
+}
+
+async function offerRaw(win, session) {
+  if (!alive(win) || !(session.bytes.screen > 0)) return null;
+  const { response } = await dialog.showMessageBox(win, {
+    type: 'error',
+    title: TITLE,
+    message: 'La vidéo n’a pas pu être exportée en MP4.',
+    detail: 'Elle est conservée. Vous pouvez aussi l’enregistrer en fichier brut (.webm) : tout l’écran, '
+      + 'sans recadrage ni vitesse.',
+    buttons: ['Enregistrer le fichier brut…', 'Plus tard'],
+    defaultId: 0,
+    cancelId: 1,
+    noLink: true,
+  });
+  return response === 0 ? saveRaw(win, session) : null;
+}
+
+async function recExport(info, id, job) {
+  const session = store.get(id);
+  if (exportsRunning.has(id)) throw new Error('Un export est déjà en cours');
+  const valid = exporter.validateJob(job);
+  const running = { controller: new AbortController(), part: null };
+  exportsRunning.set(id, running);
+  const { signal } = running.controller;
+  const contents = info.win.webContents;
+  const progress = (ratio) => { if (!contents.isDestroyed()) contents.send('exportProgress', ratio); };
+  try {
+    await store.flush(id);
+    if (!session.bytes.screen) throw new Error("L'enregistrement est vide");
+    const target = await askSavePath(info.win, 'videos', 'Vidéo', 'mp4', 'Vidéo MP4');
+    if (!target || signal.aborted) {
+      if (session.orphan && !signal.aborted) await offerOrphan(info.win, session);
+      return null; // la session est gardée
+    }
+    running.part = `${target}.partiel`;
+    progress(0);
+    let warnings;
+    try {
+      ({ warnings } = await exporter.exportVideo({
+        ffmpeg: exporter.ffmpegPath(),
+        screen: session.files.screen,
+        webcam: session.files.webcam,
+        job: valid,
+        output: running.part,
+        workDir: session.dir,
+        signal,
+        onProgress: progress,
+      }));
+    } catch (error) {
+      if (error.name === 'AbortError') throw error;
+      running.part = null; // déjà supprimé : ce n'est plus un export en cours
+      const raw = session.orphan ? null : await offerRaw(info.win, session);
+      if (raw) error.message += ` — fichier brut enregistré : ${raw}`;
+      throw error;
+    }
+    const saved = await moveIntoPlace(running.part, target);
+    savedPaths.add(path.resolve(saved));
+    progress(1);
+    await store.remove(id);
+    if (warnings.length && alive(info.win)) {
+      dialog.showMessageBox(info.win, {
+        type: 'warning', title: TITLE, message: 'La vidéo est enregistrée, mais :', detail: warnings.join('\n'),
+      });
+    }
+    return { path: saved };
+  } catch (error) {
+    if (error.name === 'AbortError') return null;
+    // page plantée pendant l'export : elle n'a plus de bouton pour le relancer
+    if (session.orphan && !session.rawSaved && session.bytes.screen > 0) await offerOrphan(info.win, session);
+    throw error;
+  } finally {
+    exportsRunning.delete(id);
+  }
+}
+
+async function recDiscard(id) {
+  exportsRunning.get(id)?.controller.abort();
+  await store.remove(id);
+}
+
+// ---------- appels des fenêtres ----------
+
+// Chaque appel n'est accepté que de la page principale des fenêtres indiquées.
+function handle(channel, kinds, action) {
+  ipcMain.handle(channel, (event, ...args) => {
+    const info = windows.get(event.sender.id);
+    if (!info || !kinds.includes(info.kind) || event.senderFrame !== event.sender.mainFrame) {
+      throw new Error(`Appel refusé : ${channel}`);
+    }
+    return action(info, ...args);
+  });
+}
+
+function registerHandlers() {
+  const main = ['main'];
+  handle('getDisplays', ['main', 'select'], () => listDisplays());
+  handle('setTheme', main, (_info, theme) => setTheme(theme));
+  handle('selectRegion', main, (_info, options) => selectRegion(options));
+  handle('screenshot', main, (_info, displayId) => screenshot(displayId));
+  handle('openEditor', main, (_info, png) => openEditor(png));
+  handle('prepareCapture', main, prepareCapture);
+  handle('recStart', main, () => store.start());
+  handle('recWrite', main, (_info, id, track, bytes) => store.write(id, track, bytes));
+  handle('recExport', main, recExport);
+  handle('recDiscard', main, (_info, id) => recDiscard(id));
+  handle('showDrawOverlay', main, (_info, region) => showDrawOverlay(region));
+  handle('hideDrawOverlay', main, () => closeDraw());
+  handle('showInFolder', ['main', 'editor'], (_info, file) => showInFolder(file));
+
+  handle('getSelectOptions', ['select'], (info) => info.options);
+  handle('selectDone', ['select'], selectDone);
+
+  handle('getDrawRegion', ['overlay', 'toolbar'], () => draw?.region ?? null);
+  handle('setBrush', ['toolbar'], (_info, brush) => setBrush(brush));
+  handle('drawCommand', ['toolbar'], (_info, command) => drawCommand(command));
+
+  handle('getEditorImage', ['editor'], (info) => info.image);
+  handle('editorChanged', ['editor'], editorChanged);
+  handle('savePng', ['editor', 'main'], savePng);
+  handle('copyPng', ['editor', 'main'], copyPng);
+}
+
+// Seule la fenêtre principale accède à la caméra, au micro et à la capture d'écran.
+function setPermissions() {
+  const ses = electron.session.defaultSession;
+  const allowed = (contents, permission) => Boolean(contents) && windows.get(contents.id)?.kind === 'main'
+    && (permission === 'media' || permission === 'display-capture');
+  ses.setPermissionRequestHandler((contents, permission, callback) => callback(allowed(contents, permission)));
+  ses.setPermissionCheckHandler((contents, permission) => allowed(contents, permission));
+
+  // getDisplayMedia ne rend que l'écran annoncé juste avant par prepareCapture.
+  ses.setDisplayMediaRequestHandler((request, callback) => {
+    const pending = pendingCapture;
+    const caller = request.frame ? electron.webContents.fromFrame(request.frame) : null;
+    if (!pending || !caller || caller.id !== pending.owner || !request.videoRequested) {
+      callback(null); // refusé
+      return;
+    }
+    pendingCapture = null;
+    const streams = { video: pending.source };
+    // « loopback » (son du système) n'existe que sous Windows ; le son local reste audible
+    if (pending.systemAudio && request.audioRequested && process.platform === 'win32') streams.audio = 'loopback';
+    callback(streams);
+  });
+}
+
+function start() {
+  Menu.setApplicationMenu(null); // pas de raccourci de rechargement pendant un enregistrement
+  store = createStore(path.join(app.getPath('temp'), 'SuperScreenRecorder'));
+  store.removeStale();
+  registerHandlers();
+  setPermissions();
+  loadTheme();
+  nativeTheme.on('updated', paintBackgrounds);
+  electron.screen.on('display-removed', () => {
+    closeSelection(null);
+    if (draw && !electron.screen.getAllDisplays().some((d) => String(d.id) === draw.region.displayId)) dropDraw();
+  });
+  createMainWindow();
+}
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (!store) return;
+    if (!mainWindow) createMainWindow();
+    else {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.show();
+      mainWindow.focus();
+    }
+  });
+  app.on('window-all-closed', () => app.quit());
+  app.on('will-quit', release);
+  app.whenReady().then(start);
+}

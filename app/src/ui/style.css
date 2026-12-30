@@ -1,0 +1,382 @@
+/* Fenêtre principale, design « Windows 11 » (designs/, maquette 8). Tout le style est ici. */
+
+/* ---------- Variables ---------- */
+
+:root {
+  color-scheme: light;
+
+  /* couleurs (thème clair) */
+  --bg: #f3f3f3;
+  --surface: #fbfbfb;
+  --control: #ffffff;
+  --control-hover: #f3f3f3;
+  --track: #ececec;
+  --segment: #ffffff;
+  --selected: #e5e5e5;
+  --text: #1a1a1a;
+  --muted: #5f5f5f;
+  --line: #e3e3e3;
+  --line-control: #d6d6d6;
+  --line-bottom: #b5b5b5;
+  --switch-off: #8a8f98;
+  --accent: #005fb8;
+  --accent-text: #ffffff;
+  --danger: #c42b1c;
+  --danger-bg: #fde7e9;
+  --warn: #8a5300;
+  --meter: #2e9e5b;
+  --rec: #e5352b;
+  --video-bg: #000000;
+  --zone-line: #ffffff;
+  --preview-bg: #dcdcdc;
+  --preview-shade: rgba(0, 0, 0, .5);
+  --shadow: 0 1px 3px rgba(0, 0, 0, .13);
+
+  /* polices */
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, "Open Sans", sans-serif;
+  --font-size: 13px;
+  --font-size-small: 11px;
+  --font-size-big: 14px;
+  --font-size-title: 24px;
+  --font-size-clock: 26px;
+
+  /* rayons */
+  --radius: 4px;
+  --radius-card: 5px;
+  --radius-preview: 6px;
+
+  /* espacements et tailles */
+  --nav-width: 232px;
+  --gap-columns: 18px;
+  --gap-cards: 4px;
+  --gap: 8px;
+  --card-height: 46px;
+  --icon: 18px;
+  --preview-max-height: 180px;  /* lu aussi par ui.js */
+}
+
+/* Thème sombre : suit nativeTheme (réglé par « Auto / Clair / Sombre »). */
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+
+    --bg: #202020;
+    --surface: #2b2b2b;
+    --control: #373737;
+    --control-hover: #404040;
+    --track: #1f1f1f;
+    --segment: #3d3d3d;
+    --selected: #333333;
+    --text: #ffffff;
+    --muted: #c5c5c5;
+    --line: #353535;
+    --line-control: #444444;
+    --line-bottom: #555555;
+    --switch-off: #9a9a9a;
+    --accent: #60cdff;
+    --accent-text: #000000;
+    --danger: #ff99a4;
+    --danger-bg: #442726;
+    --warn: #f2c464;
+    --meter: #6ccb5f;
+    --zone-line: #ffffff;
+    --preview-bg: #151515;
+    --preview-shade: rgba(0, 0, 0, .65);
+    --shadow: 0 1px 3px rgba(0, 0, 0, .5);
+  }
+}
+
+/* ---------- Base ---------- */
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); }
+body { font: var(--font-size)/1.3 var(--font); user-select: none; overflow: hidden; }
+.muted { color: var(--muted); }
+
+.app { display: flex; gap: var(--gap-columns); height: 100%; padding: 4px 12px 0 10px; }
+.content { flex: 1; min-width: 0; overflow-y: auto; scrollbar-gutter: stable; }
+
+/* ---------- Menu à gauche ---------- */
+
+.nav {
+  width: var(--nav-width);
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  padding: 8px 0 14px;
+  overflow-y: auto;
+}
+.nav-modes { display: flex; flex-direction: column; gap: var(--gap-cards); }
+.nav-modes button {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  position: relative;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: var(--radius-card);
+  background: transparent;
+  text-align: left;
+}
+.nav-modes button:hover:not(:disabled) { background: var(--selected); }
+.nav-modes button[aria-pressed="true"] { background: var(--selected); font-weight: 600; }
+.nav-modes button[aria-pressed="true"]::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 10px;
+  bottom: 10px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.nav-preview { margin-top: auto; padding-left: 8px; display: flex; flex-direction: column; gap: var(--gap); }
+.cam-options { display: flex; flex-direction: column; align-items: flex-start; gap: var(--gap); }
+.nav-theme { padding-left: 8px; }
+.nav-preview[hidden] + .nav-theme { margin-top: auto; }
+
+/* ---------- Titre, lignes en cartes, pied ---------- */
+
+.view { display: flex; flex-direction: column; gap: var(--gap-cards); min-height: 100%; }
+.title { margin: 6px 0; font-size: var(--font-size-title); font-weight: 600; }
+body[data-mode="capture"] .video-only { display: none; }
+
+.set {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: var(--card-height);
+  padding: 6px 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+}
+.set-name { flex: none; min-width: 60px; display: flex; flex-direction: column; }
+.note { color: var(--warn); font-size: var(--font-size-small); white-space: nowrap; }
+.set-controls { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: flex-end; gap: var(--gap); }
+
+.foot {
+  position: sticky;
+  bottom: 0;
+  margin-top: auto;
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--gap);
+  padding: 8px 0 14px;
+  background: var(--bg);
+}
+
+/* ---------- Icônes ---------- */
+
+.ic {
+  width: var(--icon);
+  height: var(--icon);
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ic .dashed { stroke-dasharray: 3 2.5; }
+.ic-on { display: none; }
+.set:has(.switch:checked) .ic-on { display: block; }
+.set:has(.switch:checked) .ic-off { display: none; }
+
+/* ---------- Commandes ---------- */
+
+button, select, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled, select:disabled, input:disabled { opacity: .45; cursor: default; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.btn, .field, select {
+  background: var(--control);
+  border: 1px solid var(--line-control);
+  border-bottom-color: var(--line-bottom);
+  border-radius: var(--radius);
+  min-height: 28px;
+  padding: 3px 12px;
+}
+.btn:hover:not(:disabled) { background: var(--control-hover); }
+select { min-width: 0; max-width: 100%; padding: 3px 6px; }
+.field { width: 60px; padding: 3px 6px; text-align: center; appearance: textfield; }
+.field::-webkit-inner-spin-button { appearance: none; }
+.field:focus { border-bottom: 2px solid var(--accent); outline: none; }
+.size-fields { display: flex; align-items: center; gap: var(--gap); }
+
+.btn-primary, .btn-primary:hover:not(:disabled) {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+.btn-primary:hover:not(:disabled) { filter: brightness(1.1); }
+.btn-go { min-width: 170px; padding: 8px 32px; font-size: var(--font-size-big); }
+.btn-wide { padding: 8px 24px; }
+
+/* choix exclusifs */
+.seg { display: inline-flex; flex: none; padding: 2px; background: var(--track); border-radius: var(--radius-card); }
+.seg button {
+  min-width: 34px;
+  padding: 4px 11px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  white-space: nowrap;
+}
+.seg button:hover:not(:disabled) { background: var(--selected); }
+.seg button[aria-pressed="true"] { background: var(--segment); box-shadow: var(--shadow); font-weight: 600; }
+.seg-small button { padding: 2px 9px; font-size: var(--font-size-small); }
+
+/* interrupteur */
+.state-switch { display: flex; align-items: center; gap: 10px; white-space: nowrap; cursor: pointer; }
+.switch {
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: 38px;
+  height: 20px;
+  margin: 0;
+  border: 1.5px solid var(--switch-off);
+  border-radius: 10px;
+  background: transparent;
+  cursor: pointer;
+}
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 2.5px;
+  left: 3px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--switch-off);
+  transition: left .1s;
+}
+.switch:checked { background: var(--accent); border-color: var(--accent); }
+.switch:checked::after { left: 20px; background: var(--accent-text); }
+
+.check { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.check input { width: 14px; height: 14px; margin: 0; accent-color: var(--accent); }
+
+/* ---------- Volume et niveaux (--level de 0 à 1, posé par ui.js) ---------- */
+
+.volume { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.volume-bars { display: flex; flex-direction: column; gap: 3px; width: 100px; }
+.volume input[type="range"] { width: 100%; height: 16px; margin: 0; accent-color: var(--accent); }
+output { min-width: 38px; white-space: nowrap; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+.meter { height: 4px; border-radius: 2px; background: var(--track); overflow: hidden; }
+.meter-wide { flex: 1; height: 6px; }
+.meter-fill {
+  display: block;
+  height: 100%;
+  background: var(--meter);
+  transform-origin: left;
+  transform: scaleX(var(--level, 0));
+}
+#micDevice, #camDevice { flex: 0 1 170px; }
+#display { flex: 0 1 320px; }
+
+/* ---------- Aperçu (position et taille posées par ui.js) ---------- */
+
+.preview-area { display: flex; justify-content: center; }
+.preview { position: relative; overflow: hidden; border-radius: var(--radius-preview); background: var(--preview-bg); }
+.preview-screen { display: block; width: 100%; height: 100%; }
+.zone-frame { position: absolute; border: 2px dashed var(--zone-line); pointer-events: none; }
+.zone-frame.full { margin: 4px 0 0 4px; }
+.zone-frame:not(.full) { margin: -1px 0 0 -1px; }
+.zone-frame i { position: absolute; width: 6px; height: 6px; background: var(--zone-line); }
+.zone-frame i:nth-child(1) { left: -4px; top: -4px; }
+.zone-frame i:nth-child(2) { right: -4px; top: -4px; }
+.zone-frame i:nth-child(3) { left: -4px; bottom: -4px; }
+.zone-frame i:nth-child(4) { right: -4px; bottom: -4px; }
+
+.cam-box { position: absolute; cursor: move; touch-action: none; }
+.cam-box video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: var(--video-bg);
+  outline: 2px solid var(--zone-line);
+  outline-offset: -1px;
+  pointer-events: none;
+}
+.cam-box.mirror video { transform: scaleX(-1); }
+.cam-box.circle video { border-radius: 50%; }
+.cam-handle {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--zone-line);
+  border: 2px solid var(--accent);
+  cursor: nwse-resize;
+}
+
+/* ---------- Enregistrement et résultat ---------- */
+
+.set-clock { gap: 12px; min-height: 64px; }
+.clock { font-size: var(--font-size-clock); font-weight: 600; font-variant-numeric: tabular-nums; }
+.rec-dot { width: 14px; height: 14px; margin: 0 2px; border-radius: 50%; background: var(--rec); }
+.rec-dot.paused { background: var(--muted); border-radius: 2px; }
+
+.set-result { flex-direction: column; align-items: stretch; gap: var(--gap); padding: 14px; }
+.result-title, .result-path { margin: 0; }
+.result-path { overflow-wrap: anywhere; user-select: text; }
+.progress { width: 100%; height: 8px; accent-color: var(--accent); }
+
+/* ---------- Erreurs ---------- */
+
+.error-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--gap);
+  margin: 6px 0;
+  padding: 8px 14px;
+  border: 1px solid var(--danger);
+  border-radius: var(--radius-card);
+  background: var(--danger-bg);
+  color: var(--danger);
+  position: sticky;
+  top: 6px;
+  z-index: 5;
+  user-select: text;
+}
+.error-banner span { flex: 1; }
+.error-close { border: 0; background: none; padding: 0 4px; font-size: 16px; line-height: 1; }
+
+/* ---------- Fenêtre un peu juste : on resserre ---------- */
+
+@media (max-width: 859px) {
+  :root { --nav-width: 196px; --gap-columns: 10px; }
+  .set { gap: 10px; padding-left: 10px; padding-right: 10px; }
+  .seg button { min-width: 28px; padding-left: 7px; padding-right: 7px; }
+  .volume-bars { width: 74px; }
+  .state-switch { gap: 6px; }
+  #micDevice, #camDevice { flex-basis: 130px; }
+}
+
+/* ---------- Fenêtre étroite : le menu passe au-dessus ---------- */
+
+@media (max-width: 759px) {
+  body { overflow: auto; }
+  .app { flex-direction: column; height: auto; gap: 0; padding: 0 10px; }
+  .content { overflow: visible; }
+  .nav { width: auto; overflow: visible; padding: 8px 0 0; align-items: center; }
+  .nav-modes { flex-direction: row; align-self: stretch; }
+  .nav-modes button { flex: 1; justify-content: center; }
+  .nav-preview { margin: 0; padding: 0; align-items: center; align-self: stretch; }
+  .preview-area { align-self: stretch; }
+  .cam-options { flex-direction: row; align-items: center; }
+  .nav-theme { padding: 0; }
+  .nav-preview[hidden] + .nav-theme { margin-top: 0; }
+  .set, .set-controls, .seg { flex-wrap: wrap; }
+}

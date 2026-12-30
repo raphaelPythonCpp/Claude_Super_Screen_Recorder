@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Super Screen Recorder</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <aside class="nav">
+    <div class="nav-modes" id="mode">
+      <button type="button" data-value="capture"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><circle cx="12" cy="13" r="4"/><path d="M8 7l2-3h4l2 3"/></svg><span>Capture</span></button>
+      <button type="button" data-value="video"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="13" height="11" rx="2"/><path d="M16 11l5-3v9l-5-3"/></svg><span>Vidéo</span></button>
+    </div>
+    <div class="nav-preview" id="previewBlock">
+      <div class="preview-area">
+        <div id="preview" class="preview">
+          <canvas id="previewScreen" class="preview-screen"></canvas>
+          <div id="zoneFrame" class="zone-frame" hidden><i></i><i></i><i></i><i></i></div>
+          <div id="camBox" class="cam-box" title="Glisser pour déplacer ; coin ou molette pour la taille" hidden>
+            <video id="camVideo" muted autoplay playsinline></video>
+            <span id="camHandle" class="cam-handle"></span>
+          </div>
+        </div>
+      </div>
+      <div class="cam-options" id="camPanel" hidden>
+        <div class="seg" id="camShape" role="group" aria-label="Forme de la webcam"><button type="button" data-value="rect">Rectangle</button><button type="button" data-value="circle">Rond</button></div>
+        <label class="check"><input type="checkbox" id="camMirror"> Miroir</label>
+      </div>
+    </div>
+    <div class="nav-theme">
+      <div class="seg seg-small" id="theme" role="group" aria-label="Thème"><button type="button" data-value="system">Auto</button><button type="button" data-value="light">Clair</button><button type="button" data-value="dark">Sombre</button></div>
+    </div>
+  </aside>
+
+  <div class="content">
+    <div id="error" class="error-banner" role="alert" hidden>
+      <span id="errorText"></span>
+      <button type="button" class="error-close" id="errorClose" aria-label="Fermer">×</button>
+    </div>
+
+    <main id="setup" class="view view-setup">
+      <h1 class="title" id="title"></h1>
+      <div class="set" id="displayRow" hidden>
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="13" height="10" rx="1"/><path d="M19 8h3v11H9v-2"/></svg>
+        <span class="set-name">Écran</span>
+        <div class="set-controls">
+          <select id="display" aria-label="Écran"></select>
+        </div>
+      </div>
+      <div class="set">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect class="dashed" x="3" y="5" width="18" height="14"/></svg>
+        <span class="set-name">Zone</span>
+        <div class="set-controls">
+          <div class="seg" id="shape" role="group" aria-label="Forme de la zone"><button type="button" data-value="full">Écran entier</button><button type="button" data-value="rect">Rectangle</button><button type="button" data-value="free">Libre</button></div>
+        </div>
+      </div>
+      <div class="set" id="sizeRow">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="1"/><path d="M8 21h8M12 17v4"/></svg>
+        <span class="set-name">Taille</span>
+        <div class="set-controls">
+          <span id="regionText" class="muted"></span>
+          <span class="size-fields" id="sizeFields">
+            <input type="number" class="field" id="sizeW" min="16" step="1" aria-label="Largeur en pixels">
+            <span>×</span>
+            <input type="number" class="field" id="sizeH" min="16" step="1" aria-label="Hauteur en pixels">
+            <span>px</span>
+          </span>
+          <button type="button" class="btn" id="pick">Choisir</button>
+        </div>
+      </div>
+      <div class="set">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9v6M11 9v6M7 12h4M14 9v6h1a3 3 0 000-6z"/></svg>
+        <span class="set-name">Qualité<small class="note" id="qualityNote"></small></span>
+        <div class="set-controls">
+          <div class="seg" id="quality" role="group" aria-label="Qualité"><button type="button" data-value="0">Native</button><button type="button" data-value="480">480p</button><button type="button" data-value="720">720p</button><button type="button" data-value="1080">1080p</button><button type="button" data-value="1440">1440p</button><button type="button" data-value="2160">4K</button><button type="button" data-value="4320">8K</button></div>
+        </div>
+      </div>
+      <div class="set video-only">
+        <svg class="ic ic-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg><svg class="ic ic-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 9a4 4 0 010 6M19 6.5a8 8 0 010 11"/></svg>
+        <span class="set-name">Son du PC</span>
+        <div class="set-controls">
+          <div class="volume" id="systemControls">
+            <div class="volume-bars">
+              <input type="range" id="systemVolume" min="0" max="200" step="5" aria-label="Volume du son du PC">
+              <div class="meter"><i class="meter-fill" id="systemMeter"></i></div>
+            </div>
+            <output id="systemVolumeText"></output>
+          </div>
+          <label class="state-switch"><span id="systemState"></span><input type="checkbox" role="switch" class="switch" id="systemOn" aria-label="Son du PC"></label>
+        </div>
+      </div>
+      <div class="set video-only">
+        <svg class="ic ic-off" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/><path d="M4 3l16 18"/></svg><svg class="ic ic-on" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg>
+        <span class="set-name">Micro</span>
+        <div class="set-controls">
+          <select id="micDevice" aria-label="Choix du micro"></select>
+          <div class="volume" id="micControls">
+            <div class="volume-bars">
+              <input type="range" id="micVolume" min="0" max="200" step="5" aria-label="Volume du micro">
+              <div class="meter"><i class="meter-fill" id="micMeter"></i></div>
+            </div>
+            <output id="micVolumeText"></output>
+          </div>
+          <label class="state-switch"><span id="micState"></span><input type="checkbox" role="switch" class="switch" id="micOn" aria-label="Micro"></label>
+        </div>
+      </div>
+      <div class="set">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="13" height="11" rx="2"/><path d="M16 11l5-3v9l-5-3"/></svg>
+        <span class="set-name">Webcam</span>
+        <div class="set-controls">
+          <select id="camDevice" aria-label="Choix de la caméra"></select>
+          <label class="state-switch"><span id="camState"></span><input type="checkbox" role="switch" class="switch" id="camOn" aria-label="Webcam"></label>
+        </div>
+      </div>
+      <div class="set video-only">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17a8 8 0 1116 0"/><path d="M12 17l4-5"/></svg>
+        <span class="set-name">Vitesse</span>
+        <div class="set-controls">
+          <input type="number" class="field" id="speed" min="0.25" max="16" step="0.25" aria-label="Facteur de vitesse">
+          <span>×</span>
+          <div class="seg" id="speedPresets" role="group" aria-label="Vitesse"><button type="button" data-value="0.5">0,5</button><button type="button" data-value="1">1</button><button type="button" data-value="2">2</button><button type="button" data-value="4">4</button><button type="button" data-value="other">autre</button></div>
+        </div>
+      </div>
+      <div class="set video-only">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v14M17 5v14M3 9.5h4M3 14.5h4M17 9.5h4M17 14.5h4"/></svg>
+        <span class="set-name">Images/s</span>
+        <div class="set-controls">
+          <div class="seg" id="fps" role="group" aria-label="Images par seconde"><button type="button" data-value="30">30</button><button type="button" data-value="60">60</button></div>
+        </div>
+      </div>
+      <div class="foot">
+        <button type="button" id="go" class="btn btn-primary btn-go">Capturer</button>
+      </div>
+    </main>
+
+    <main id="recording" class="view view-recording" hidden>
+      <h1 class="title">Enregistrement</h1>
+      <div class="set set-clock">
+        <span class="rec-dot" id="dot"></span>
+        <span class="clock" id="time">00:00</span>
+      </div>
+      <div class="set" id="recSystem">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 9a4 4 0 010 6M19 6.5a8 8 0 010 11"/></svg>
+        <span class="set-name">Son du PC</span>
+        <div class="set-controls">
+          <div class="meter meter-wide"><i class="meter-fill" id="recSystemMeter"></i></div>
+        </div>
+      </div>
+      <div class="set" id="recMic">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg>
+        <span class="set-name">Micro</span>
+        <div class="set-controls">
+          <div class="meter meter-wide"><i class="meter-fill" id="recMicMeter"></i></div>
+        </div>
+      </div>
+      <div class="set">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4l6 6-9 9H5v-6z"/></svg>
+        <span class="set-name">Pinceau</span>
+        <div class="set-controls">
+          <input type="checkbox" role="switch" class="switch" id="brush" aria-label="Pinceau">
+        </div>
+      </div>
+      <div class="foot">
+        <button type="button" class="btn btn-wide" id="pause">Pause</button>
+        <button type="button" class="btn btn-primary btn-go" id="stop">Arrêter</button>
+      </div>
+    </main>
+
+    <main id="result" class="view view-result" hidden>
+      <h1 class="title">Vidéo</h1>
+      <div class="set set-result">
+        <p id="resultText" class="result-title"></p>
+        <progress id="progress" class="progress" max="1" value="0"></progress>
+        <p id="resultPath" class="result-path muted"></p>
+      </div>
+      <div class="foot" id="doneButtons">
+        <button type="button" class="btn btn-wide" id="openFolder">Ouvrir le dossier</button>
+        <button type="button" class="btn btn-primary btn-go" id="again">Nouvelle vidéo</button>
+      </div>
+      <div class="foot" id="keptButtons">
+        <button type="button" class="btn btn-wide" id="discard">Supprimer</button>
+        <button type="button" class="btn btn-primary btn-go" id="retry">Enregistrer…</button>
+      </div>
+    </main>
+  </div>
+</div>
+
+<script src="compose.js"></script>
+<script src="recorder.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>

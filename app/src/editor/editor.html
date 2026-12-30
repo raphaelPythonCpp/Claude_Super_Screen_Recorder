@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob:">
+<title>Retouche de la capture</title>
+<link rel="stylesheet" href="../draw/theme.css">
+<link rel="stylesheet" href="editor.css">
+</head>
+<body>
+<header class="bar">
+  <div class="group">
+    <button type="button" class="btn tool" data-mode="draw" title="Pinceau" aria-label="Pinceau"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4l6 6-9 9H5v-6z"/></svg></button>
+    <button type="button" class="btn tool" data-mode="erase" title="Gomme : efface seulement les dessins" aria-label="Gomme"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15l9-10 7 7-7 8H9z M9 10l7 7 M12 20h9"/></svg></button>
+  </div>
+  <div class="group">
+    <span id="colors"></span>
+    <label class="custom-color" title="Autre couleur"><input type="color" id="color"></label>
+  </div>
+  <div class="group">
+    <input type="range" id="width" class="range" min="1" max="60" title="Épaisseur">
+    <span id="width-value" class="range-value"></span>
+  </div>
+  <div class="group">
+    <button type="button" class="btn flat" id="undo" title="Ctrl+Z">Annuler</button>
+    <button type="button" class="btn flat" id="clear">Tout effacer</button>
+  </div>
+  <div class="group end">
+    <button type="button" class="btn" id="copy" title="Ctrl+C" disabled>Copier</button>
+    <button type="button" class="btn primary" id="save" title="Ctrl+S" disabled>Enregistrer</button>
+  </div>
+</header>
+<main id="area" class="work">
+  <div id="stage" class="stage">
+    <img id="image" alt="" draggable="false">
+    <canvas id="canvas"></canvas>
+  </div>
+</main>
+<footer class="status-bar"><span id="status" role="status"></span><span id="dimensions"></span></footer>
+<script src="../common/brush.js"></script>
+<script src="editor.js"></script>
+</body>
+</html>
