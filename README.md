@@ -27,3 +27,7 @@ Electron (licence MIT) et FFmpeg, version « essentials » de [gyan.dev](https:/
 ## Tests
 
 Voir l'en-tête des fichiers de `tests/`.
+
+## En ligne
+
+https://super-screen-recorder.pages.dev (mot de passe visiteur : `superscreenrecorder_visiteur`).
