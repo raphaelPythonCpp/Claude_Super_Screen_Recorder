@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="images/icone.png" width="128" alt="Icône de Super Screen Recorder">
+
 # Super Screen Recorder
 
 **Captures et vidéos d'écran sous Windows**

@@ -23,6 +23,8 @@ SetCompressor /SOLID lzma
 SetCompressorDictSize 64
 ManifestDPIAware true
 
+!define MUI_ICON "${__FILEDIR__}\icone.ico"
+!define MUI_UNICON "${__FILEDIR__}\icone.ico"
 !define MUI_FINISHPAGE_RUN "$INSTDIR\${PROGRAMME}"
 !define MUI_WELCOMEPAGE_TITLE_3LINES
 !insertmacro MUI_PAGE_WELCOME

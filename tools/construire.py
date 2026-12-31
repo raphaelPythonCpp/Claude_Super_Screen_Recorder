@@ -54,6 +54,7 @@ FFMPEG = {
            f"{VERSION_FFMPEG}/ffmpeg-{VERSION_FFMPEG}-essentials_build.zip",
     "sha256": "b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd",
 }
+ICONE = PROJET / "tools" / "icone.ico"  # dessins : icone.svg, icone_petite.svg (16 à 32 px)
 IGNORES = shutil.ignore_patterns("__pycache__", ".DS_Store", "Thumbs.db", "desktop.ini")
 
 LICENCES = f"""Composants inclus
@@ -127,6 +128,62 @@ def verifier_pe_x64(chemin):
     if (len(pe) < 26 or pe[:4] != b"PE\0\0" or struct.unpack_from("<H", pe, 4)[0] != 0x8664
             or struct.unpack_from("<H", pe, 24)[0] != 0x20B):
         arret(f"{chemin.name} n'est pas un exécutable PE x64")
+
+
+def poser_icone(exe):
+    """Remplace les images de l'icône d'Electron par les nôtres, sur place (aucune autre partie ne bouge).
+
+    Chaque image prend la place de celle de même largeur ; elle doit y tenir, le reste est mis à zéro.
+    """
+    ico = ICONE.read_bytes()
+    images = {}
+    for i in range(struct.unpack_from("<H", ico, 4)[0]):
+        largeur, taille, debut = struct.unpack_from("<B7xII", ico, 6 + 16 * i)
+        images[largeur or 256] = ico[debut:debut + taille]
+
+    with open(exe, "r+b") as f, mmap.mmap(f.fileno(), 0) as m:
+        pe = struct.unpack_from("<I", m, 60)[0]
+        nb, taille_opt = struct.unpack_from("<H", m, pe + 6)[0], struct.unpack_from("<H", m, pe + 20)[0]
+        opt = pe + 24
+        sections = [struct.unpack_from("<IIII", m, opt + taille_opt + 40 * i + 8) for i in range(nb)]
+
+        def position(rva):
+            for virtuelle, adresse, brute, debut in sections:
+                if adresse <= rva < adresse + max(virtuelle, brute):
+                    return debut + rva - adresse
+            arret(f"{exe.name} : ressources illisibles")
+
+        racine = position(struct.unpack_from("<I", m, opt + 128)[0])  # répertoire des ressources (PE32+)
+
+        def entrees(table):
+            nommees, numerotees = struct.unpack_from("<HH", m, table + 12)
+            for i in range(nommees + numerotees):
+                ident, fils = struct.unpack_from("<II", m, table + 16 + 8 * i)
+                yield ident, racine + (fils & 0x7FFFFFFF)
+
+        def donnees(noeud, niveaux):  # (place, taille) des données sous un nœud
+            for _, fils in entrees(noeud):
+                if niveaux > 1:
+                    yield from donnees(fils, niveaux - 1)
+                else:
+                    rva, taille = struct.unpack_from("<II", m, fils)
+                    yield position(rva), taille
+
+        types = dict(entrees(racine))
+        if 3 not in types or 14 not in types:  # RT_ICON, RT_GROUP_ICON
+            arret(f"{exe.name} n'a pas d'icône à remplacer")
+        icones = {ident: next(donnees(noeud, 1)) for ident, noeud in entrees(types[3])}
+        posees = 0
+        for groupe, taille_groupe in donnees(types[14], 2):
+            for i in range(struct.unpack_from("<H", m, groupe + 4)[0]):
+                largeur, ident = struct.unpack_from("<B11xH", m, groupe + 6 + 14 * i)
+                image = images.get(largeur or 256)
+                debut, place = icones[ident]
+                if image is None or len(image) > place:
+                    arret(f"icône de {largeur or 256} px absente de {ICONE.name} ou trop grosse pour {exe.name}")
+                m[debut:debut + place] = image.ljust(place, b"\0")
+                posees += 1
+    return posees
 
 
 def supprimer(dossier):
@@ -264,6 +321,7 @@ def main():
         complet = False
 
     fichiers = copier_app()
+    print(f"Icône : {poser_icone(EXE)} tailles posées dans {EXE.name}")
     if complet:
         TEMOIN.write_text(json.dumps({
             "electron": ELECTRON["sha256"], "ffmpeg": FFMPEG["sha256"],
