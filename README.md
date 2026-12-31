@@ -4,6 +4,10 @@
 
 **Captures et vidéos d'écran sous Windows**
 
+[![🌐 Voir le site](https://img.shields.io/badge/%F0%9F%8C%90_Voir_le_site-FFD000?style=for-the-badge)](https://super-screen-recorder.pages.dev)
+
+<sub>Mot de passe du site : <code>superscreenrecorder_visiteur</code></sub>
+
 [![⬇ Télécharger l'installateur](https://img.shields.io/badge/%E2%AC%87_T%C3%A9l%C3%A9charger_l%27installateur-0067C0?style=for-the-badge)](https://github.com/raphaelPythonCpp/Claude_Super_Screen_Recorder/releases/download/v1.0.0/SuperScreenRecorder-1.0.0-Installation.exe)
 
 [![⬇ Version sans installation (zip)](https://img.shields.io/badge/%E2%AC%87_Version_sans_installation_(zip)-555555?style=for-the-badge)](https://github.com/raphaelPythonCpp/Claude_Super_Screen_Recorder/releases/download/v1.0.0/SuperScreenRecorder-1.0.0-Windows.zip)
@@ -11,6 +15,10 @@
 Windows 10 (version 2004 ou plus récente) ou Windows 11, 64 bits · environ 1 Go libre · gratuit
 
 ⚠️ Pas encore essayée sur un vrai PC Windows.
+
+![Démonstration : choisir la zone, filmer, dessiner, enregistrer](images/demo.gif)
+
+<sub>Images de démonstration : la vraie application, filmée hors Windows sur un bureau fictif.</sub>
 
 </div>
 
@@ -43,6 +51,12 @@ Le programme a besoin de tout le dossier : ne copiez pas le `.exe` tout seul.
 
 Vos captures et vidéos enregistrées sont conservées.
 
+## En images
+
+| Capture | Vidéo | Thème sombre |
+|:-:|:-:|:-:|
+| ![Fenêtre de capture](images/capture.png) | ![Réglages d'une vidéo](images/video.png) | ![Thème sombre](images/sombre.png) |
+
 ## Fonctions
 
 - Captures et vidéos de l'écran entier, d'un rectangle ou d'une forme dessinée à la souris, de 480p à 8K.
@@ -52,17 +66,9 @@ Vos captures et vidéos enregistrées sont conservées.
 - Pinceau pour annoter, gomme, couleur et épaisseur.
 - Thème Auto, Clair ou Sombre. Interface en français.
 
-## Code
+## Licences
 
-Construire l'application avec Python 3 (Electron et ffmpeg sont téléchargés depuis leurs sources officielles et vérifiés par SHA-256) :
-
-    python tools\construire.py
-
-Elle est alors dans `dist\SuperScreenRecorder-Windows\`. Avec [NSIS 3](https://nsis.sourceforge.io), `--paquets` produit aussi le zip et l'installateur.
-
-Composants : Electron (licence MIT) et FFmpeg, version « essentials » de [gyan.dev](https://www.gyan.dev/ffmpeg/builds/) (licence GNU GPL v3, programme séparé appelé par l'application). Tests : voir l'en-tête des fichiers de `tests/`.
-
-Présentation en ligne : https://super-screen-recorder.pages.dev (mot de passe visiteur : `superscreenrecorder_visiteur`).
+L'application contient Electron (licence MIT) et FFmpeg, version « essentials » de [gyan.dev](https://www.gyan.dev/ffmpeg/builds/) (licence GNU GPL v3, programme séparé appelé par l'application).
 
 ---
 
