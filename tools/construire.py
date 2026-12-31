@@ -7,6 +7,9 @@ Si Electron et ffmpeg sont déjà en place, seul app/ est recopié (sans réseau
 Sinon, ils sont téléchargés depuis les sources officielles et vérifiés par SHA-256.
 
     --complet        tout reconstruire
+    --paquets        produire aussi dans dist/ les deux fichiers à télécharger : le zip portable et
+                     l'installateur (demande NSIS 3 : https://nsis.sourceforge.io)
+    --makensis PROG  programme de NSIS, s'il n'est pas dans le PATH
     --cache DOSSIER  où garder les téléchargements (par défaut : dossier de cache de l'utilisateur)
 
 Aucun fichier téléchargé n'est exécuté.
@@ -19,7 +22,9 @@ import mmap
 import os
 import shutil
 import struct
+import subprocess
 import sys
+import tempfile
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -191,6 +196,49 @@ def copier_app():
     return fichiers
 
 
+def paquets(makensis, version):
+    """Zip portable et installateur Windows, faits à partir de SORTIE."""
+    base = PROJET / "dist" / f"SuperScreenRecorder-{version}"
+    fichiers = sorted(p.relative_to(SORTIE) for p in SORTIE.rglob("*") if p.is_file())
+
+    archive = Path(f"{base}-Windows.zip")
+    print("Zip portable...", flush=True)
+    with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+        for f in fichiers:
+            z.write(SORTIE / f, (Path(SORTIE.name) / f).as_posix())
+
+    installateur = Path(f"{base}-Installation.exe")
+    print("Installateur...", flush=True)
+    dossiers = sorted({d for f in fichiers for d in f.parents}, key=lambda d: (len(d.parts), d.as_posix()))
+
+    def nsis(chemin):
+        return str(chemin).replace("$", "$$")
+
+    def cible(dossier):
+        return "\\".join(["$INSTDIR", *map(nsis, dossier.parts)])
+
+    pose, retrait = [], []
+    for dossier in dossiers:
+        pose.append(f'SetOutPath "{cible(dossier)}"')
+        pose += [f'File "{SORTIE / f}"' for f in fichiers if f.parent == dossier]
+    retrait += [f'Delete "{cible(f.parent)}\\{nsis(f.name)}"' for f in fichiers]
+    retrait += [f'RMDir "{cible(d)}"' for d in reversed(dossiers) if d.parts]
+    liste = "\n".join(["!ifdef INSTALLER", *pose, "!endif", "!ifdef RETIRER", *retrait, "!endif", ""])
+    taille = sum((SORTIE / f).stat().st_size for f in fichiers) // 1024
+
+    with tempfile.TemporaryDirectory() as tmp:
+        chemin_liste = Path(tmp) / "liste.nsh"
+        chemin_liste.write_text(liste, encoding="utf-8-sig")
+        commande = [makensis, "-V2", "-INPUTCHARSET", "UTF8", f"-DVERSION={version}",
+                    f"-DSORTIE={installateur}", f"-DLISTE={chemin_liste}", f"-DTAILLE_KO={taille}",
+                    str(PROJET / "tools" / "installateur.nsi")]
+        if subprocess.run(commande).returncode != 0:
+            arret("NSIS a échoué")
+
+    for p in (archive, installateur):
+        print(f"  {p.name} : {p.stat().st_size / 1e6:.1f} Mo  SHA-256 {sha256(p)}")
+
+
 def main():
     for flux in (sys.stdout, sys.stderr):
         if hasattr(flux, "reconfigure"):  # absent dans IDLE
@@ -199,7 +247,11 @@ def main():
     analyse.add_argument("--complet", action="store_true", help="tout reconstruire")
     analyse.add_argument("--cache", type=Path, default=cache_par_defaut(),
                          help="dossier des téléchargements (défaut : %(default)s)")
+    analyse.add_argument("--paquets", action="store_true", help="produire le zip et l'installateur")
+    analyse.add_argument("--makensis", default=shutil.which("makensis"), help="programme de NSIS")
     options = analyse.parse_args()
+    if options.paquets and not options.makensis:
+        arret("makensis (NSIS 3) introuvable : installez NSIS ou indiquez --makensis")
 
     if not (APP / "package.json").is_file():
         arret(f"{APP / 'package.json'} est absent")
@@ -225,7 +277,10 @@ def main():
     print(f"  Total : {total / 1e6:.1f} Mo")
     print(f"Dossier : {SORTIE}")
 
-    principal = json.loads((APP / "package.json").read_text(encoding="utf-8")).get("main", "index.js")
+    paquet = json.loads((APP / "package.json").read_text(encoding="utf-8"))
+    principal = paquet.get("main", "index.js")
+    if options.paquets:
+        paquets(options.makensis, paquet["version"])
     if not (APP / principal).is_file():
         print(f"ATTENTION : app/{principal} n'existe pas encore : l'application ne démarrera pas. "
               "Relancez cette commande quand app/ est terminé.")

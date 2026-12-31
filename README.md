@@ -1,7 +1,49 @@
+<div align="center">
+
 # Super Screen Recorder
 
-Captures et vidéos d'écran sous Windows (Windows 10 2004 ou plus récent, 64 bits). Projet réalisé avec l'IA Claude
-(Anthropic). **Pas encore essayé sur un vrai PC Windows.**
+**Captures et vidéos d'écran sous Windows**
+
+[![⬇ Télécharger l'installateur](https://img.shields.io/badge/%E2%AC%87_T%C3%A9l%C3%A9charger_l%27installateur-0067C0?style=for-the-badge)](https://github.com/raphaelPythonCpp/Claude_Super_Screen_Recorder/releases/download/v1.0.0/SuperScreenRecorder-1.0.0-Installation.exe)
+
+[![⬇ Version sans installation (zip)](https://img.shields.io/badge/%E2%AC%87_Version_sans_installation_(zip)-555555?style=for-the-badge)](https://github.com/raphaelPythonCpp/Claude_Super_Screen_Recorder/releases/download/v1.0.0/SuperScreenRecorder-1.0.0-Windows.zip)
+
+Windows 10 (version 2004 ou plus récente) ou Windows 11, 64 bits · environ 1 Go libre · gratuit
+
+⚠️ Pas encore essayée sur un vrai PC Windows.
+
+</div>
+
+---
+
+## Installer (conseillé)
+
+1. Cliquez sur **Télécharger l'installateur**, ci-dessus. Si le navigateur retient le fichier, choisissez de le **conserver**.
+2. Ouvrez le fichier **SuperScreenRecorder-1.0.0-Installation.exe**, dans le dossier **Téléchargements**.
+3. Si Windows affiche « Windows a protégé votre ordinateur » : cliquez sur **Informations complémentaires**, puis sur **Exécuter quand même** (le programme n'est pas signé).
+4. Cliquez sur **Installer**, attendez la fin, puis cliquez sur **Fermer** : l'application s'ouvre.
+
+Les fois suivantes, ouvrez-la avec le raccourci **Super Screen Recorder**, sur le Bureau ou dans le menu Démarrer. Aucun mot de passe administrateur n'est demandé.
+
+## Sans installation
+
+1. Cliquez sur **Version sans installation (zip)**, ci-dessus.
+2. Dans **Téléchargements**, faites un clic droit sur le fichier zip, puis **Extraire tout**, puis **Extraire**. Ne lancez pas le programme depuis l'intérieur du zip.
+3. Ouvrez le dossier **SuperScreenRecorder-Windows** obtenu et double-cliquez sur **Super Screen Recorder.exe**.
+4. Si Windows avertit : **Informations complémentaires**, puis **Exécuter quand même**.
+
+Le programme a besoin de tout le dossier : ne copiez pas le `.exe` tout seul.
+
+> Certains PC sous Windows 11, avec le « Contrôle intelligent des applications » activé, refusent tout programme non signé sans proposer de passer outre.
+
+## Désinstaller
+
+- **Version installée** : Paramètres › Applications › Applications installées (Windows 10 : Applications et fonctionnalités) › Super Screen Recorder › Désinstaller.
+- **Version zip** : supprimez le dossier.
+
+Vos captures et vidéos enregistrées sont conservées.
+
+## Fonctions
 
 - Captures et vidéos de l'écran entier, d'un rectangle ou d'une forme dessinée à la souris, de 480p à 8K.
 - Son du PC et micro au choix (aucun activé au départ).
@@ -10,24 +52,18 @@ Captures et vidéos d'écran sous Windows (Windows 10 2004 ou plus récent, 64 b
 - Pinceau pour annoter, gomme, couleur et épaisseur.
 - Thème Auto, Clair ou Sombre. Interface en français.
 
-## Construire
+## Code
 
-Avec Python 3 (télécharge Electron et ffmpeg depuis leurs sources officielles, vérifiées par SHA-256) :
+Construire l'application avec Python 3 (Electron et ffmpeg sont téléchargés depuis leurs sources officielles et vérifiés par SHA-256) :
 
     python tools\construire.py
 
-L'application portable est dans `dist\SuperScreenRecorder-Windows\` : lancer `Super Screen Recorder.exe`. Le
-programme n'est pas signé : Windows peut afficher un avertissement au premier lancement.
+Elle est alors dans `dist\SuperScreenRecorder-Windows\`. Avec [NSIS 3](https://nsis.sourceforge.io), `--paquets` produit aussi le zip et l'installateur.
 
-## Composants
+Composants : Electron (licence MIT) et FFmpeg, version « essentials » de [gyan.dev](https://www.gyan.dev/ffmpeg/builds/) (licence GNU GPL v3, programme séparé appelé par l'application). Tests : voir l'en-tête des fichiers de `tests/`.
 
-Electron (licence MIT) et FFmpeg, version « essentials » de [gyan.dev](https://www.gyan.dev/ffmpeg/builds/)
-(licence GNU GPL v3, programme séparé appelé par l'application).
+Présentation en ligne : https://super-screen-recorder.pages.dev (mot de passe visiteur : `superscreenrecorder_visiteur`).
 
-## Tests
+---
 
-Voir l'en-tête des fichiers de `tests/`.
-
-## En ligne
-
-https://super-screen-recorder.pages.dev (mot de passe visiteur : `superscreenrecorder_visiteur`).
+<sub>Ce projet (application, installateur et ce README) a été entièrement généré par IA : Claude Sonnet 5.6 (Anthropic).</sub>
