@@ -20,9 +20,11 @@ function subscribe(channel, callback) {
 }
 
 contextBridge.exposeInMainWorld('api', {
+  savedLanguage: (process.argv.find((a) => a.startsWith('--ssr-lang=')) || '').slice('--ssr-lang='.length),
   // fenêtre principale
   getDisplays: () => invoke('getDisplays'),
   setTheme: (theme) => invoke('setTheme', theme),
+  setLanguage: (lang) => invoke('setLanguage', lang),
   selectRegion: (options) => invoke('selectRegion', options),
   screenshot: (displayId) => invoke('screenshot', displayId),
   openEditor: (png) => invoke('openEditor', png),

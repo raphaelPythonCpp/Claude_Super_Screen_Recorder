@@ -16,6 +16,7 @@ JavaScript classiques (scripts simples, pas de modules ES côté fenêtres). `co
 | `src/cam/` (`cam.html/.js/.css`) | vignette de la webcam pendant les vidéos |
 | `src/editor/` (`editor.html`, `editor.js`) | retouche d'une capture au pinceau |
 | `src/common/brush.js` | pinceau partagé (`window.Brush`) |
+| `src/common/i18n.js` | langues (`window.I18n` dans les pages, `require` dans `main.js`) |
 
 ## Types
 
@@ -210,3 +211,19 @@ change de taille. Page : `onBarFlip(cb(booléen))`, `getBarState()` rend aussi `
 `Brush.controls(brush, onChange, onLayout)` : pastilles `#colors`, bouton `#wheel-button`, panneau `#wheel` (créé par
 `brush.js` : disque des teintes, blanc au centre ; `onLayout()` après ouverture ou fermeture). Plus d'`input
 type="color"`. Même chose dans l'éditeur.
+
+## Langues (01/01/2027)
+
+Le code et les pages sont écrits en français. `src/common/i18n.js` contient les traductions (anglais, chinois) et, dans
+chaque page, traduit à l'affichage tout texte ou attribut (`title`, `aria-label`, `placeholder`) qui y figure, même écrit
+plus tard par un script. `{0}` reprend un morceau du texte, `{#0}` un nombre ; `data-i18n="selection"` distingue deux
+sens d'un même mot. Aucun script ne doit décider quoi que ce soit d'après un texte affiché.
+
+La langue vient de `window.api.savedLanguage` (le fichier ci-dessous), sinon de `localStorage` (`ssr.lang`), sinon du système ; les autres fenêtres la suivent par
+l'événement `storage`. `window.api.setLanguage(lang)` la donne au processus principal, qui la garde dans
+`userData/language` pour ses boîtes de dialogue et les noms de fichiers. Seules les langues `fr`, `en-GB`, `en-US`
+(repli de Chromium), `zh-CN` et `zh-TW`
+(sans elle, Taïwan et Hong Kong passeraient en anglais) d'Electron sont embarquées (`tools/construire.py`).
+
+L'installateur propose les trois langues (anglais par défaut) et écrit le choix dans `userData/language`, que
+`main.js` donne aux pages par un argument du préchargement (`--ssr-lang`).

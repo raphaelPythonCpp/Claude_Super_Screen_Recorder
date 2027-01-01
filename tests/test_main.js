@@ -19,7 +19,7 @@ const {
   DISPLAY, test, run, start,
 } = harness.setup((appDir, source) => {
   // copie du code testé avec des pages vides (les vraies pages sont testées par test_main_app.js)
-  for (const file of ['main.js', 'preload.js', 'src/main/export.js', 'src/main/recordings.js', 'src/main/fit.js']) {
+  for (const file of ['main.js', 'preload.js', 'src/main/export.js', 'src/main/recordings.js', 'src/main/fit.js', 'src/common/i18n.js']) {
     fs.mkdirSync(path.dirname(path.join(appDir, file)), { recursive: true });
     fs.copyFileSync(path.join(source, file), path.join(appDir, file));
   }
@@ -105,7 +105,7 @@ async function tests() {
   await test('window.api expose toute l’interface, rien de Node dans la page', async () => {
     const names = await js(main, 'Object.keys(window.api).sort()');
     const expected = ['getDisplays', 'selectRegion', 'screenshot', 'openEditor', 'prepareCapture', 'recStart',
-      'recWrite', 'recExport', 'recDiscard', 'onExportProgress', 'showInFolder', 'setTheme',
+      'recWrite', 'recExport', 'recDiscard', 'onExportProgress', 'showInFolder', 'setTheme', 'setLanguage', 'savedLanguage',
       'barOpen', 'barState', 'barClose', 'onBarCommand', 'camShow', 'onCamMoved', 'confirmRestart', 'savePhoto',
       'getBarState', 'onBarState', 'onBarOrientation', 'onBarFlip', 'onDrawLost', 'barCommand', 'barLayout', 'barRotate', 'barHide',
       'barDraw',
@@ -138,6 +138,11 @@ async function tests() {
     await js(main, `api.setTheme('system')`);
     assert.equal(nativeTheme.themeSource, 'system');
     await assert.rejects(js(main, `api.setTheme('rose')`), /Thème inconnu/);
+    // la langue choisie dans la fenêtre vaut pour les boîtes de dialogue et les noms de fichiers
+    await js(main, `api.setLanguage('en')`);
+    assert.equal(fs.readFileSync(path.join(app.getPath('userData'), 'language'), 'utf8'), 'en');
+    await assert.rejects(js(main, `api.setLanguage('de')`), /Valeur invalide/);
+    await js(main, `api.setLanguage('fr')`);
   });
 
   await test('getDisplays', async () => {

@@ -7,6 +7,7 @@ const electron = require('electron');
 const exporter = require('./src/main/export.js');
 const { createStore } = require('./src/main/recordings.js');
 const { fitBubble } = require('./src/main/fit.js');
+const i18n = require('./src/common/i18n.js');
 
 // electron.screen, .session et .desktopCapturer ne sont lus qu'une fois l'application prête.
 const { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeTheme, shell } = electron;
@@ -53,6 +54,8 @@ function createWindow(kind, options, page) {
     ...options,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
+      // la langue enregistrée (ici ou par l'installateur), lue par les pages dès leur ouverture
+      additionalArguments: [`--ssr-lang=${savedLanguage() || ''}`],
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
@@ -103,7 +106,7 @@ function confirmClose(event) {
   const exporting = [...exportsRunning.values()].some((running) => running.part);
   const unsaved = store.unsaved(); // faux si le fichier brut a déjà été enregistré
   if (!unsaved && !exporting) return;
-  const choice = dialog.showMessageBoxSync(mainWindow, {
+  const choice = dialog.showMessageBoxSync(mainWindow, localised({
     type: 'warning',
     title: TITLE,
     message: exporting ? 'Un export est en cours.' : "Une vidéo n'est pas encore enregistrée.",
@@ -112,7 +115,7 @@ function confirmClose(event) {
     defaultId: 0,
     cancelId: 0,
     noLink: true,
-  });
+  }));
   if (choice !== 1) event.preventDefault();
 }
 
@@ -140,7 +143,7 @@ async function recoverMain(win) {
 // Vidéo que la page ne peut plus reprendre : fichier brut, ou suppression demandée.
 async function offerOrphan(win, session) {
   while (alive(win)) {
-    const { response } = await dialog.showMessageBox(win, {
+    const { response } = await dialog.showMessageBox(win, localised({
       type: 'warning',
       title: TITLE,
       message: 'L’application a rencontré un problème. La vidéo en cours est conservée.',
@@ -149,7 +152,7 @@ async function offerOrphan(win, session) {
       defaultId: 0,
       cancelId: 0,
       noLink: true,
-    });
+    }));
     if (response === 1 || await saveRaw(win, session)) {
       await store.remove(session.id);
       return;
@@ -190,6 +193,34 @@ function loadTheme() {
   let theme = null;
   try { theme = fs.readFileSync(themeFile(), 'utf8'); } catch { /* pas encore choisi : auto */ }
   if (THEMES.includes(theme)) nativeTheme.themeSource = theme;
+}
+
+// Langue des boîtes de dialogue et des noms de fichiers : celle choisie dans la fenêtre, sinon celle du système.
+const languageFile = () => path.join(app.getPath('userData'), 'language');
+let language = 'fr';
+const tr = (text) => i18n.translate(text, language);
+
+// Options d'une boîte de dialogue, traduites.
+function localised(options) {
+  const out = { ...options, message: tr(options.message) };
+  if (options.detail) out.detail = tr(options.detail);
+  if (options.buttons) out.buttons = options.buttons.map(tr);
+  return out;
+}
+
+function savedLanguage() {
+  try { return fs.readFileSync(languageFile(), 'utf8'); } catch { return null; /* pas encore choisie : système */ }
+}
+
+function loadLanguage() {
+  const saved = savedLanguage();
+  language = i18n.pick(saved, app.getPreferredSystemLanguages()[0] || app.getLocale());
+}
+
+function setLanguage(next) {
+  if (!i18n.LANGS.includes(next)) throw new Error('Valeur invalide');
+  language = next;
+  try { fs.writeFileSync(languageFile(), next); } catch (error) { console.error(error.message); }
 }
 
 function paintBackgrounds() {
@@ -751,7 +782,7 @@ function camScale(factor) {
 
 async function confirmRestart() {
   const parent = recording && alive(recording.bar) && recording.bar.isVisible() ? recording.bar : null;
-  const options = {
+  const options = localised({
     type: 'warning',
     title: TITLE,
     message: 'Recommencer la vidéo ?',
@@ -760,7 +791,7 @@ async function confirmRestart() {
     defaultId: 0,
     cancelId: 0,
     noLink: true,
-  };
+  });
   const { response } = await (parent ? dialog.showMessageBox(parent, options) : dialog.showMessageBox(options));
   return response === 1;
 }
@@ -772,7 +803,7 @@ async function savePhoto(png) {
   await fs.promises.mkdir(directory, { recursive: true });
   const two = (n) => String(n).padStart(2, '0');
   const d = new Date();
-  const name = `Capture ${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} `
+  const name = `${tr('Capture')} ${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} `
     + `${two(d.getHours())}-${two(d.getMinutes())}-${two(d.getSeconds())}`;
   for (let n = 1; ; n++) {
     const file = path.join(directory, n === 1 ? `${name}.png` : `${name} (${n}).png`);
@@ -817,7 +848,7 @@ async function openEditor(png) {
   info.win.once('ready-to-show', () => info.win.show());
   info.win.on('close', (event) => {
     if (info.kept) return;
-    const choice = dialog.showMessageBoxSync(info.win, {
+    const choice = dialog.showMessageBoxSync(info.win, localised({
       type: 'warning',
       title: TITLE,
       message: 'Cette capture n’est ni enregistrée ni copiée.',
@@ -826,7 +857,7 @@ async function openEditor(png) {
       defaultId: 0,
       cancelId: 0,
       noLink: true,
-    });
+    }));
     if (choice !== 1) event.preventDefault();
   });
   try {
@@ -851,9 +882,9 @@ async function askSavePath(win, folder, name, extension, label) {
     directory = app.getPath('home');
   }
   const { canceled, filePath } = await dialog.showSaveDialog(win, {
-    title: 'Enregistrer sous',
-    defaultPath: path.join(directory, `${name} ${stamp()}.${extension}`),
-    filters: [{ name: label, extensions: [extension] }],
+    title: tr('Enregistrer sous'),
+    defaultPath: path.join(directory, `${tr(name)} ${stamp()}.${extension}`),
+    filters: [{ name: tr(label), extensions: [extension] }],
     properties: ['showOverwriteConfirmation', 'createDirectory'],
   });
   if (canceled || !filePath) return null;
@@ -950,9 +981,9 @@ async function saveRaw(win, session) {
       await fs.promises.copyFile(session.files.webcam, camera);
     }
   } catch (error) {
-    await dialog.showMessageBox(win, {
+    await dialog.showMessageBox(win, localised({
       type: 'error', title: TITLE, message: 'Le fichier brut n’a pas pu être enregistré.', detail: error.message,
-    });
+    }));
     return null;
   }
   session.rawSaved = true;
@@ -961,7 +992,7 @@ async function saveRaw(win, session) {
 
 async function offerRaw(win, session) {
   if (!alive(win) || !(session.bytes.screen > 0)) return null;
-  const { response } = await dialog.showMessageBox(win, {
+  const { response } = await dialog.showMessageBox(win, localised({
     type: 'error',
     title: TITLE,
     message: 'La vidéo n’a pas pu être exportée en MP4.',
@@ -971,7 +1002,7 @@ async function offerRaw(win, session) {
     defaultId: 0,
     cancelId: 1,
     noLink: true,
-  });
+  }));
   return response === 0 ? saveRaw(win, session) : null;
 }
 
@@ -1018,9 +1049,9 @@ async function recExport(info, id, job) {
     progress(1);
     await store.remove(id);
     if (warnings.length && alive(info.win)) {
-      dialog.showMessageBox(info.win, {
+      dialog.showMessageBox(info.win, localised({
         type: 'warning', title: TITLE, message: 'La vidéo est enregistrée, mais :', detail: warnings.join('\n'),
-      });
+      }));
     }
     return { path: saved };
   } catch (error) {
@@ -1055,6 +1086,7 @@ function registerHandlers() {
   const main = ['main'];
   handle('getDisplays', ['main', 'select'], () => listDisplays());
   handle('setTheme', main, (_info, theme) => setTheme(theme));
+  handle('setLanguage', main, (_info, next) => setLanguage(next));
   handle('selectRegion', main, (_info, options) => selectRegion(options));
   handle('screenshot', main, (_info, displayId) => screenshot(displayId));
   handle('openEditor', main, (_info, png) => openEditor(png));
@@ -1149,6 +1181,7 @@ function start() {
   registerHandlers();
   setPermissions();
   loadTheme();
+  loadLanguage();
   nativeTheme.on('updated', paintBackgrounds);
   electron.screen.on('display-removed', () => {
     closeSelection(null);

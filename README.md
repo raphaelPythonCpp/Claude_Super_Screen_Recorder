@@ -16,7 +16,7 @@
 
 Windows 10 (version 2004 ou plus récente) ou Windows 11, 64 bits · gratuit
 
-À télécharger : installateur **142 Mo**, zip **198 Mo** · une fois installée : **486 Mo** (environ 1 Go libre pendant l'installation)
+À télécharger : installateur **134 Mo**, zip **187 Mo** · une fois installée : **438 Mo** (environ 1 Go libre pendant l'installation)
 
 ⚠️ Pas encore essayée sur un vrai PC Windows.
 
@@ -33,7 +33,7 @@ Windows 10 (version 2004 ou plus récente) ou Windows 11, 64 bits · gratuit
 1. Cliquez sur **Télécharger l'installateur**, ci-dessus. Si le navigateur retient le fichier, choisissez de le **conserver**.
 2. Ouvrez le fichier **SuperScreenRecorder-Installateur.exe**, dans le dossier **Téléchargements**.
 3. Si Windows affiche « Windows a protégé votre ordinateur » : cliquez sur **Informations complémentaires**, puis sur **Exécuter quand même** (le programme n'est pas signé).
-4. Cliquez sur **Installer**, attendez la fin, puis cliquez sur **Fermer** : l'application s'ouvre.
+4. Choisissez la langue et cliquez sur **OK**, puis sur **Installer** ; attendez la fin et cliquez sur **Fermer** : l'application s'ouvre.
 
 Les fois suivantes, ouvrez-la avec le raccourci **Super Screen Recorder**, sur le Bureau ou dans le menu Démarrer. Aucun mot de passe administrateur n'est demandé.
 
@@ -69,7 +69,7 @@ Vos captures et vidéos enregistrées sont conservées.
 - Pendant la vidéo, la fenêtre se cache et une petite **barre, absente de la vidéo**, commande tout : arrêter (en cliquant sur le temps), pause, micro, son du PC, webcam, pinceau, photo, recommencer. Horizontale ou verticale ; `Ctrl+Maj+F9` la masque ou la rappelle.
 - Vitesse des vidéos réglable avant l'enregistrement, voix naturelle.
 - Pinceau pour annoter, gomme, couleurs (cinq pastilles et un cercle chromatique) et épaisseur.
-- Thème Auto, Clair ou Sombre. Interface en français.
+- Thème Auto, Clair ou Sombre. Interface en français, anglais (UK) ou chinois simplifié, au choix (à la première ouverture : la langue de Windows). La langue se choisit aussi au début de l'installation.
 
 ## Licences
 

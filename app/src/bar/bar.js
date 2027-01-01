@@ -35,8 +35,11 @@
     return `${s >= 3600 ? `${Math.floor(s / 3600)}:` : ''}${two(Math.floor(s / 60) % 60)}:${two(s % 60)}`;
   }
 
+  // Comparer au texte écrit, pas au texte affiché, qui peut être traduit.
   function setText(element, text) {
-    if (element.textContent !== text) element.textContent = text;
+    if (element.dataset.source === text) return;
+    element.dataset.source = text;
+    element.textContent = text;
   }
 
   function showNotice() {

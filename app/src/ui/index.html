@@ -30,12 +30,19 @@
         <label class="check"><input type="checkbox" id="camMirror"> Miroir</label>
       </div>
     </div>
-    <div class="nav-theme">
-      <div class="seg seg-small" id="theme" role="group" aria-label="Thème"><button type="button" data-value="system">Auto</button><button type="button" data-value="light">Clair</button><button type="button" data-value="dark">Sombre</button></div>
-    </div>
   </aside>
 
   <div class="content">
+    <div class="tools">
+      <div class="tool">
+        <button type="button" class="tool-button" id="langButton" aria-haspopup="true" aria-expanded="false" aria-label="Langue" title="Langue"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><span id="langText">FR</span></button>
+        <div class="menu" id="lang" role="group" aria-label="Langue" hidden><button type="button" data-value="fr" lang="fr">Français</button><button type="button" data-value="en" lang="en-GB">English (UK)</button><button type="button" data-value="zh" lang="zh-CN">中文（简体）</button></div>
+      </div>
+      <div class="tool">
+        <button type="button" class="tool-button" id="themeButton" aria-haspopup="true" aria-expanded="false" aria-label="Thème" title="Thème"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 010 16z" fill="currentColor"/></svg><span id="themeText">Auto</span></button>
+        <div class="menu" id="theme" role="group" aria-label="Thème" hidden><button type="button" data-value="system">Auto</button><button type="button" data-value="light">Clair</button><button type="button" data-value="dark">Sombre</button></div>
+      </div>
+    </div>
     <div id="error" class="error-banner" role="alert" hidden>
       <span id="errorText"></span>
       <button type="button" class="error-close" id="errorClose" aria-label="Fermer">×</button>
@@ -183,6 +190,7 @@
   </div>
 </div>
 
+<script src="../common/i18n.js"></script>
 <script src="../main/fit.js"></script>
 <script src="compose.js"></script>
 <script src="recorder.js"></script>

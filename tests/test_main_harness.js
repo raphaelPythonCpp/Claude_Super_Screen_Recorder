@@ -22,13 +22,14 @@ function launch(testFile) {
   const env = {
     ...process.env, SSR_ROOT: root, HOME: root, XDG_CONFIG_HOME: path.join(root, 'config'),
     XDG_CACHE_HOME: path.join(root, 'cache'),
+    LANG: 'fr_FR.UTF-8', LANGUAGE: 'fr', // textes vérifiés en français
     FFMPEG: process.env.FFMPEG || system('ffmpeg'), FFPROBE: process.env.FFPROBE || system('ffprobe'),
   };
   delete env.DISPLAY;
   delete env.WAYLAND_DISPLAY;
   delete env.ELECTRON_RUN_AS_NODE;
   const run = spawnSync(process.env.ELECTRON, ['--ozone-platform=headless', '--ozone-override-screen-size=1920,1080',
-    '--no-sandbox', '--disable-gpu', '--use-fake-device-for-media-stream',
+    '--no-sandbox', '--disable-gpu', '--lang=fr', '--use-fake-device-for-media-stream',
     '--disable-audio-output', '--mute-audio', testFile], // aucun son sur les vrais haut-parleurs
   { env, stdio: 'inherit', timeout: 600000 });
   if (run.signal || run.status === null) console.log(`ÉCHEC Electron arrêté brutalement (${run.signal})`);

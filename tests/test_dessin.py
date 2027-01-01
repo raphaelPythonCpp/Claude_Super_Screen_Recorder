@@ -73,7 +73,7 @@ def check(label, condition, detail=""):
 
 def open_page(browser, path, config, width=1280, height=720, dpr=1, scheme="light"):
     context = browser.new_context(viewport={"width": width, "height": height}, device_scale_factor=dpr,
-                                  color_scheme=scheme)
+                                  color_scheme=scheme, locale="fr-FR")
     page = context.new_page()
     page.errors = []
     page.on("pageerror", lambda e: page.errors.append(str(e)))
@@ -806,9 +806,63 @@ def test_themes(browser):
                          ["rgb(44, 44, 44)" if name != "editor" else "rgb(43, 43, 43)", "rgb(255, 255, 255)"]], colors)
 
 
+# Textes et attributs affichés restés en français : traduisibles mais non traduits, ou accentués.
+FRENCH_LEFT = """() => {
+  const out = [], walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const seen = (s, context) => {
+    const t = s.trim();
+    if (t && (window.I18n.translate(t, window.I18n.lang(), context) !== t || /[éèêàçùîô]/i.test(t))) out.push(t);
+  };
+  while (walker.nextNode()) {
+    const parent = walker.currentNode.parentElement;
+    if (parent.tagName !== 'SCRIPT') seen(walker.currentNode.nodeValue, parent.dataset.i18n);
+  }
+  for (const e of document.querySelectorAll('[title],[aria-label],[placeholder]'))
+    for (const a of ['title', 'aria-label', 'placeholder']) if (e.hasAttribute(a)) seen(e.getAttribute(a));
+  seen(document.title);
+  return [...new Set(out)];
+}"""
+
+
+def test_languages(browser):
+    for code, cancel, save, pause in (("en", "Cancel", "Save", "Resume"), ("zh", "取消", "保存", "继续")):
+        page = select_page(browser, "rect")
+        page.evaluate("c => I18n.set(c)", code)
+        drag(page, (100, 100), (600, 500))
+        left = page.evaluate(FRENCH_LEFT)
+        check(f"{code} : choix de zone sans français", not left, left)
+        check(f"{code} : bouton Annuler de la sélection", page.inner_text("#cancel").startswith(cancel),
+              page.inner_text("#cancel"))
+        shot(page, f"langue-select-{code}.png")
+        close(page, f"langue {code} sélection")
+
+        page = open_page(browser, "bar/bar.html", {"bar": {"state": BAR_STATE, "orientation": "h"}}, 900, 900, 1.5)
+        wait(page, "window.calls.some((c) => c[0] === 'barLayout')")
+        page.evaluate("s => sendState(s)", {**BAR_STATE, "paused": True})
+        page.evaluate("c => I18n.set(c)", code)
+        page.click("#draw")
+        bar_fit(page, f"{code} pinceau ouvert", f"langue-bar-{code}.png")
+        left = page.evaluate(FRENCH_LEFT)
+        check(f"{code} : barre sans français", not left, left)
+        check(f"{code} : titre du bouton de reprise", page.get_attribute("#pause", "title") == pause,
+              page.get_attribute("#pause", "title"))
+        close(page, f"langue {code} barre")
+
+        page = editor_page(browser, 900, 500, 900, 600)
+        page.evaluate("c => I18n.set(c)", code)
+        drag(page, client(page, 80, 300), client(page, 700, 350))
+        left = page.evaluate(FRENCH_LEFT)
+        check(f"{code} : retouche sans français", not left, left)
+        check(f"{code} : bouton Enregistrer", page.inner_text("#save") == save, page.inner_text("#save"))
+        fits = page.evaluate("[...document.querySelectorAll('.bar button')].every((b) => { const r = b.getBoundingClientRect(); return !r.width || (r.left >= 0 && r.right <= innerWidth); })")
+        check(f"{code} : barre de la retouche entière", fits)
+        shot(page, f"langue-editor-{code}.png")
+        close(page, f"langue {code} retouche")
+
+
 with sync_playwright() as p:
     browser = p.chromium.launch(args=["--disable-audio-output", "--mute-audio"])
-    for test in (test_select, test_overlay, test_bar, test_editor, test_wheel, test_long_history, test_themes):
+    for test in (test_select, test_overlay, test_bar, test_editor, test_wheel, test_long_history, test_themes, test_languages):
         test(browser)
     browser.close()
 

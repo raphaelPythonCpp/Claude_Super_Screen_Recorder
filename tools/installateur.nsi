@@ -11,6 +11,7 @@ Unicode true
 !define NOM "Super Screen Recorder"
 !define PROGRAMME "${NOM}.exe"
 !define CLE "Software\Microsoft\Windows\CurrentVersion\Uninstall\SuperScreenRecorder"
+!define CLE_LANGUE "Software\SuperScreenRecorder"
 
 Name "${NOM}"
 OutFile "${SORTIE}"
@@ -26,13 +27,35 @@ ManifestDPIAware true
 !define MUI_ICON "${__FILEDIR__}\icone.ico"
 !define MUI_UNICON "${__FILEDIR__}\icone.ico"
 !define MUI_FINISHPAGE_RUN "$INSTDIR\${PROGRAMME}"
+; Choix de la langue au début : celle de la dernière fois, sinon celle de Windows, sinon l'anglais (la première).
+!define MUI_LANGDLL_ALWAYSSHOW
+!define MUI_LANGDLL_REGISTRY_ROOT HKCU
+!define MUI_LANGDLL_REGISTRY_KEY "${CLE_LANGUE}"
+!define MUI_LANGDLL_REGISTRY_VALUENAME "Installer Language"
+!define MUI_LANGDLL_WINDOWTITLE "${NOM}"
+!define MUI_LANGDLL_INFO "Langue · Language · 语言"
 !define MUI_WELCOMEPAGE_TITLE_3LINES
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
+!insertmacro MUI_LANGUAGE "English"
 !insertmacro MUI_LANGUAGE "French"
+!insertmacro MUI_LANGUAGE "SimpChinese"
+!insertmacro MUI_RESERVEFILE_LANGDLL
+LangString CODE ${LANG_FRENCH} "fr"
+LangString CODE ${LANG_ENGLISH} "en"
+LangString CODE ${LANG_SIMPCHINESE} "zh"
+LangString FERMEZ ${LANG_FRENCH} "Fermez ${NOM}, puis cliquez sur Réessayer."
+LangString FERMEZ ${LANG_ENGLISH} "Close ${NOM}, then click Retry."
+LangString FERMEZ ${LANG_SIMPCHINESE} "请关闭 ${NOM}，然后单击“重试”。"
+LangString WINDOWS ${LANG_FRENCH} "${NOM} demande Windows 10 (version 2004 ou plus récente) en 64 bits."
+LangString WINDOWS ${LANG_ENGLISH} "${NOM} requires 64-bit Windows 10 (version 2004 or later)."
+LangString WINDOWS ${LANG_SIMPCHINESE} "${NOM} 需要 64 位 Windows 10（2004 版或更高版本）。"
+LangString PLACE ${LANG_FRENCH} "Pas assez de place sur le disque $1 : il faut environ 1 Go libre."
+LangString PLACE ${LANG_ENGLISH} "Not enough space on drive $1: about 1 GB of free space is needed."
+LangString PLACE ${LANG_SIMPCHINESE} "磁盘 $1 空间不足：需要约 1 GB 可用空间。"
 
 VIProductVersion "${VERSION}.0"
 VIAddVersionKey /LANG=${LANG_FRENCH} "ProductName" "${NOM}"
@@ -53,17 +76,22 @@ VIAddVersionKey /LANG=${LANG_FRENCH} "LegalCopyright" "Electron (MIT) et FFmpeg 
       FileClose $0
       ${ExitDo}
     ${EndIf}
-    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Fermez ${NOM}, puis cliquez sur Réessayer." /SD IDCANCEL IDRETRY +2
+    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "$(FERMEZ)" /SD IDCANCEL IDRETRY +2
     Abort
   ${Loop}
 !macroend
 
 Function .onInit
+  !insertmacro MUI_LANGDLL_DISPLAY
   ${IfNot} ${RunningX64}
   ${OrIfNot} ${AtLeastBuild} 19041
-    MessageBox MB_ICONSTOP "${NOM} demande Windows 10 (version 2004 ou plus récente) en 64 bits." /SD IDOK
+    MessageBox MB_ICONSTOP "$(WINDOWS)" /SD IDOK
     Abort
   ${EndIf}
+FunctionEnd
+
+Function un.onInit
+  !insertmacro MUI_UNGETLANGUAGE
 FunctionEnd
 
 ; La place est vérifiée avant de retirer quoi que ce soit : le double de la taille (copie temporaire comprise).
@@ -73,7 +101,7 @@ FunctionEnd
   IntOp $3 ${TAILLE_KO} * 2
   ${If} $2 != ""
   ${AndIf} $2 L< $3
-    MessageBox MB_ICONSTOP "Pas assez de place sur le disque $1 : il faut environ 1 Go libre." /SD IDOK
+    MessageBox MB_ICONSTOP "$(PLACE)" /SD IDOK
     Abort
   ${EndIf}
 !macroend
@@ -99,6 +127,18 @@ Section
   WriteRegDWORD HKCU "${CLE}" "EstimatedSize" ${TAILLE_KO}
   WriteRegDWORD HKCU "${CLE}" "NoModify" 1
   WriteRegDWORD HKCU "${CLE}" "NoRepair" 1
+  ; La langue choisie est aussi celle de l'application (fichier lu par main.js). Écrite après la désinstallation de
+  ; l'ancienne version, qui efface la clé ; une installation silencieuse ne choisit rien.
+  ${IfNot} ${Silent}
+    WriteRegStr HKCU "${CLE_LANGUE}" "Installer Language" $LANGUAGE
+    CreateDirectory "$APPDATA\${NOM}"
+    ClearErrors
+    FileOpen $0 "$APPDATA\${NOM}\language" w
+    ${IfNot} ${Errors}
+      FileWrite $0 "$(CODE)"
+      FileClose $0
+    ${EndIf}
+  ${EndIf}
   !define INSTALLER
   !include "${LISTE}"
   !undef INSTALLER
@@ -118,4 +158,5 @@ Section "Uninstall"
   Delete "$SMPROGRAMS\${NOM}.lnk"
   Delete "$DESKTOP\${NOM}.lnk"
   DeleteRegKey HKCU "${CLE}"
+  DeleteRegKey HKCU "${CLE_LANGUE}"
 SectionEnd

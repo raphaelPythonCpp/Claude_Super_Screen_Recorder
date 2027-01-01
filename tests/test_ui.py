@@ -170,6 +170,7 @@ FAKE = """
     },
     showInFolder: async (path) => log('showInFolder', path),
     setTheme: async (theme) => log('setTheme', theme),
+    setLanguage: async (lang) => log('setLanguage', lang),
   };
 })();
 """
@@ -210,6 +211,14 @@ class App:
 
     def click(self, selector):
         self.page.click(selector)
+
+    def theme(self, value):
+        self.page.click("#themeButton")
+        self.page.click(THEMES % value)
+
+    def language(self, value):
+        self.page.click("#langButton")
+        self.page.click(f"#lang [data-value='{value}']")
 
     def seg(self, name, value):
         self.page.click(f"#{name} [data-value='{value}']")
@@ -820,7 +829,7 @@ def test_theme(browser):
     app.layout("état de la maquette")
     check("thème clair : fond", app.js(BACKGROUND) == "rgb(243, 243, 243)", app.js(BACKGROUND))
     light = app.js(SHADE)
-    app.click(THEMES % "dark")
+    app.theme("dark")
     check("sombre demandé et mémorisé", app.calls("setTheme") == ["system", "dark"]
           and app.settings()["theme"] == "dark", app.calls("setTheme"))
     app.page.emulate_media(color_scheme="dark")  # ce que fait nativeTheme dans Electron
@@ -842,8 +851,8 @@ def test_theme(browser):
     app.camera_ready()
     check("choix du thème repris au démarrage", app.calls("setTheme") == ["dark"]
           and app.page.get_attribute(THEMES % "dark", "aria-pressed") == "true", app.calls("setTheme"))
-    app.click(THEMES % "light")
-    app.click(THEMES % "system")
+    app.theme("light")
+    app.theme("system")
     check("clair puis auto", app.calls("setTheme")[-2:] == ["light", "system"])
     app.close("thème")
 
@@ -852,6 +861,80 @@ def test_theme(browser):
         app.wait(300)
         app.shot(f"sombre_{mode}")
         app.close(f"sombre {mode}")
+
+
+# Textes et attributs affichés qui restent en français : connus du dictionnaire mais non traduits, ou accentués.
+FRENCH_LEFT = """() => {
+  const out = [], walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const seen = (s) => {
+    const t = s.replace('Écran intégré', 'X').trim(); // nom d'écran donné par le système
+    if (!t || t === 'Français') return;
+    const other = window.I18n.translate(t, window.I18n.lang());
+    if (other !== t || /[éèêàçùîô]/i.test(t.replace(/Raphaël|Français/g, ''))) out.push(t);
+  };
+  while (walker.nextNode()) if (walker.currentNode.parentElement.tagName !== 'SCRIPT') seen(walker.currentNode.nodeValue);
+  for (const e of document.querySelectorAll('[title],[aria-label],[placeholder]'))
+    for (const a of ['title', 'aria-label', 'placeholder']) if (e.hasAttribute(a)) seen(e.getAttribute(a));
+  seen(document.title);
+  return [...new Set(out)];
+}"""
+
+
+def test_language(browser):
+    app = App(browser, ALL_ON, size=(860, 590), displays=[DISPLAY, SECOND], regions={"rect": ZONE}, fakeCam=True,
+              exports=["cancel"])
+    app.camera_ready()
+    check("langue du système au départ : français", app.text("#langText") == "FR"
+          and app.js("document.documentElement.lang") == "fr" and app.calls("setLanguage") == ["fr"],
+          app.calls("setLanguage"))
+    app.click("#langButton")
+    check("menu des langues ouvert, celle en cours marquée", app.page.is_visible("#lang")
+          and app.page.get_attribute("#lang [data-value='fr']", "aria-pressed") == "true")
+    app.click("#themeButton")
+    check("un seul menu ouvert à la fois", app.page.is_visible("#theme") and not app.page.is_visible("#lang"))
+    app.page.keyboard.press("Escape")
+    check("Échap ferme le menu", not app.page.is_visible("#theme"))
+    app.click("#langButton")
+    app.click("#title")
+    check("un clic ailleurs ferme le menu", not app.page.is_visible("#lang"))
+    app.click("#systemOn")
+    app.click("#micOn")
+    app.wait(600)
+    for code, short, title, go, page_lang in (("en", "EN", "Video", "Start", "en-GB"),
+                                              ("zh", "中", "录像", "开始", "zh-CN"),
+                                              ("fr", "FR", "Vidéo", "Démarrer", "fr"),
+                                              ("en", "EN", "Video", "Start", "en-GB")):
+        app.language(code)
+        app.wait(300)
+        check(f"{code} : titre, bouton et langue de la page", app.text("#langText") == short
+              and app.text("#title") == title and app.text("#go") == go
+              and app.js("document.documentElement.lang") == page_lang and app.calls("setLanguage")[-1] == code,
+              (app.text("#title"), app.text("#go"), app.calls("setLanguage")))
+        if code != "fr":
+            left = app.js(FRENCH_LEFT)
+            check(f"{code} : plus aucun texte en français (réglages)", not left, left)
+        app.layout(f"{code}, 860 × 590")
+        app.shot(f"langue_{code}")
+        app.page.set_viewport_size({"width": 760, "height": 500})
+        app.wait(200)
+        app.layout(f"{code}, 760 × 500")
+        app.shot(f"langue_{code}_760")
+        app.page.set_viewport_size({"width": 860, "height": 590})
+    app.record(seconds=0.8)
+    app.stop("#keptButtons")
+    left = app.js(FRENCH_LEFT)
+    check("anglais : vidéo non enregistrée sans français", not left, left)
+    app.click("#discard")
+    check("anglais : la suppression demande confirmation", app.text("#discard") == "Confirm deletion"
+          and not app.calls("recDiscard"), app.text("#discard"))
+    app.click("#discard")
+    app.wait(300)
+    check("anglais : la confirmation supprime", len(app.calls("recDiscard")) == 1 and app.visible("#setup"))
+    app.page.reload()
+    app.camera_ready()
+    check("langue reprise au démarrage", app.text("#langText") == "EN" and app.calls("setLanguage") == ["en"],
+          app.calls("setLanguage"))
+    app.close("langues")
 
 
 def test_sizes(browser):
@@ -1256,7 +1339,7 @@ def main():
         browser = p.chromium.launch(args=["--disable-audio-output", "--mute-audio", "--use-fake-device-for-media-stream",
                                           "--use-fake-ui-for-media-stream", "--autoplay-policy=no-user-gesture-required"])
         for test in (test_startup, test_sizes_reported, test_capture, test_webcam, test_video, test_export, test_errors, test_theme,
-                     test_sizes, test_fixes, test_bar_sound, test_bar_silent, test_bar_commands, test_bar_errors):
+                     test_language, test_sizes, test_fixes, test_bar_sound, test_bar_silent, test_bar_commands, test_bar_errors):
             print(test.__name__, flush=True)
             test(browser)
         browser.close()

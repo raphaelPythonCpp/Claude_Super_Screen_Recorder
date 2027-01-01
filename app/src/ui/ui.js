@@ -40,6 +40,8 @@
     session: null,         // enregistrement en cours
     last: null,            // {id, job} à exporter
   };
+  const THEME_NAMES = { system: 'Auto', light: 'Clair', dark: 'Sombre' };
+  const LANG_NAMES = { fr: 'FR', en: 'EN', zh: '中' };
   const SPEEDS = [0.5, 1, 2, 4];
   let customSpeed = !SPEEDS.includes(settings.speed);
 
@@ -52,7 +54,8 @@
 
   // ---------- Erreurs ----------
 
-  function showError(message) {
+  function showError(message, kind = '') {
+    $('error').dataset.kind = kind;
     $('errorText').textContent = message;
     $('error').hidden = false;
     if (state.session) note(message); // la fenêtre est masquée : le message passe par la barre
@@ -175,6 +178,9 @@
     press('fps', settings.fps);
     press('speedPresets', customSpeed ? 'other' : settings.speed);
     press('theme', settings.theme);
+    press('lang', I18n.lang());
+    $('themeText').textContent = THEME_NAMES[settings.theme];
+    $('langText').textContent = LANG_NAMES[I18n.lang()];
     $('title').textContent = video ? 'Vidéo' : 'Capture';
 
     $('displayRow').hidden = state.displays.length < 2;
@@ -856,6 +862,7 @@
     $('doneButtons').hidden = kind !== 'done';
     $('keptButtons').hidden = kind !== 'kept';
     $('discard').textContent = 'Supprimer';
+    delete $('discard').dataset.confirm;
     showView('result');
   }
 
@@ -874,7 +881,7 @@
         showResult('kept', 'La vidéo n’est pas encore enregistrée.');
       }
     } catch (e) {
-      showError(`Export impossible : ${errorText(e)}`);
+      showError(`Export impossible : ${errorText(e)}`, 'export');
       showResult('kept', 'La vidéo n’est pas encore enregistrée.');
     } finally {
       exporting = false;
@@ -882,7 +889,7 @@
   }
 
   function hideErrorIfExportError() {
-    if ($('errorText').textContent.startsWith('Export impossible')) hideError();
+    if ($('error').dataset.kind === 'export') hideError();
   }
 
   function showSetup() {
@@ -956,7 +963,42 @@
   onSegment('theme', (v) => {
     change('theme', v);
     applyTheme();
+    closeMenus();
   });
+  onSegment('lang', (v) => {
+    I18n.set(v);
+    closeMenus();
+    render();
+  });
+  // le processus principal écrit ses boîtes de dialogue dans la même langue
+  const sendLanguage = (lang) => api.setLanguage(lang).catch((e) => showError(errorText(e)));
+  I18n.onChange(sendLanguage);
+  sendLanguage(I18n.lang());
+
+  // ---------- Menus en haut à droite ----------
+
+  const MENUS = [['langButton', 'lang'], ['themeButton', 'theme']];
+  function closeMenus(except) {
+    for (const [button, menu] of MENUS) {
+      if (menu === except) continue;
+      if ($(menu).contains(document.activeElement)) $(button).focus();
+      $(menu).hidden = true;
+      $(button).setAttribute('aria-expanded', 'false');
+    }
+  }
+  for (const [button, menu] of MENUS) {
+    $(button).addEventListener('click', () => {
+      closeMenus(menu);
+      $(menu).hidden = !$(menu).hidden;
+      $(button).setAttribute('aria-expanded', String(!$(menu).hidden));
+    });
+    // le focus quitte le bouton et son menu (Tab) : fermer
+    $(button).parentElement.addEventListener('focusout', (e) => {
+      if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) closeMenus();
+    });
+  }
+  document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.tool')) closeMenus(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenus(); });
   onSegment('camShape', (v) => {
     settings.cam.shape = v;
     save();
@@ -1040,7 +1082,8 @@
   $('retry').addEventListener('click', exportLast);
   $('discard').addEventListener('click', async () => {
     const button = $('discard');
-    if (button.textContent === 'Supprimer') {
+    if (!button.dataset.confirm) {
+      button.dataset.confirm = 'asked';
       button.textContent = 'Confirmer la suppression';
       return;
     }

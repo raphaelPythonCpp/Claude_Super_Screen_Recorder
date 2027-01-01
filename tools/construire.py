@@ -55,6 +55,9 @@ FFMPEG = {
     "sha256": "b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd",
 }
 ICONE = PROJET / "tools" / "icone.ico"  # dessins : icone.svg, icone_petite.svg (16 à 32 px)
+# Langues de l'application (français, anglais, chinois simplifié) ; en-US est la langue de repli de Chromium et, sans
+# zh-TW, un Windows de Taïwan, Hong Kong ou Macao passerait en anglais au lieu du chinois.
+LANGUES = {"fr.pak", "en-GB.pak", "en-US.pak", "zh-CN.pak", "zh-TW.pak"}
 IGNORES = shutil.ignore_patterns("__pycache__", ".DS_Store", "Thumbs.db", "desktop.ini")
 
 LICENCES = f"""Composants inclus
@@ -236,6 +239,17 @@ def assembler(cache):
             arret("ce ffmpeg.exe n'a pas libx264")
 
 
+def elaguer_langues():
+    """Retire les autres langues d'Electron (environ 48 Mo)."""
+    dossier = SORTIE / "locales"
+    manquantes = LANGUES - {p.name for p in dossier.iterdir()}
+    if manquantes:
+        arret(f"langues absentes d'Electron : {', '.join(sorted(manquantes))}")
+    for fichier in dossier.iterdir():
+        if fichier.name not in LANGUES:
+            fichier.unlink()
+
+
 def copier_app():
     cible = RESSOURCES / "app"
     supprimer(cible)
@@ -319,6 +333,7 @@ def main():
     else:
         print("Electron et ffmpeg déjà en place : copie de app/ seulement.")
         complet = False
+    elaguer_langues()
 
     fichiers = copier_app()
     print(f"Icône : {poser_icone(EXE)} tailles posées dans {EXE.name}")
