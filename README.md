@@ -1,7 +1,7 @@
 <div align="center">
 
-<picture><source media="(max-width: 600px)" srcset="images/titre/vide.svg"><img src="images/titre/gauche.svg" align="left" width="116" alt="Icône de Super Screen Recorder"></picture>
-<picture><source media="(max-width: 600px)" srcset="images/titre/vide.svg"><img src="images/titre/droite.svg" align="right" width="116" alt="Icône de Super Screen Recorder"></picture>
+<picture><source media="(max-width: 600px)" srcset="images/titre/vide.svg"><img src="images/titre/gauche.svg" align="left" alt="Icône de Super Screen Recorder"></picture>
+<picture><source media="(max-width: 600px)" srcset="images/titre/vide.svg"><img src="images/titre/droite.svg" align="right" alt="Icône de Super Screen Recorder"></picture>
 
 <h1><div><h3><div><h3><div><h3>Super Screen <br>Recorder</h3></div></h3></div></h3></div></h1>
 
