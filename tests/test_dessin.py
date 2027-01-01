@@ -801,6 +801,359 @@ def test_long_history(browser):
     close(page, "long historique")
 
 
+# ---------- gomme avec Ctrl : le trait entier ----------
+
+def ctrl_drag(page, *points):
+    page.keyboard.down("Control")
+    drag(page, *points)
+    page.keyboard.up("Control")
+
+
+def test_eraser_ctrl_overlay(browser):
+    region = {"displayId": "7", "shape": "rect", "bbox": {"x": 0.25, "y": 0.25, "w": 0.5, "h": 0.5}}  # 320..960 × 180..540
+    page = open_page(browser, "draw/overlay.html", {"region": region}, 1280, 720, 1.5)
+    wait(page, "document.getElementById('canvas').width > 0")
+    brush = lambda **k: page.evaluate("b => sendBrush(b)", {"color": "#00ff00", "width": 10, "mode": "draw", **k})
+    undo = lambda: page.evaluate("sendCommand('undo')")
+    seen = lambda *points: [int(alpha(page, x, y)[3] > 0) for x, y in points]
+    ys = (250, 320, 390)
+    ends = [(x, y) for y in ys for x in (370, 890)]
+    brush()
+    for y in ys:
+        drag(page, (360, y), (900, y))
+    brush(mode="erase", width=30)
+
+    ctrl_drag(page, (500, 230), (500, 270))
+    check("Ctrl : le trait touché disparaît en entier, les autres restent", seen(*ends) == [0, 0, 1, 1, 1, 1], seen(*ends))
+    undo()
+    check("Ctrl : annuler rend le trait", seen(*ends, (500, 250)) == [1] * 7, seen(*ends))
+    ctrl_drag(page, (500, 230), (500, 410))
+    check("Ctrl : plusieurs traits d'un même geste", seen(*ends) == [0] * 6, seen(*ends))
+    undo()
+    check("Ctrl : une seule annulation rend tout le geste", seen(*ends) == [1] * 6, seen(*ends))
+
+    drag(page, (500, 230), (500, 270))
+    gap = [(370, 250), (500, 250), (890, 250)]
+    check("sans Ctrl : la zone seule est effacée, comme avant", seen(*gap) == [1, 0, 1], seen(*gap))
+    page.keyboard.down("Control")
+    page.mouse.click(500, 250)  # dans le trou : rien de visible sous la gomme
+    page.keyboard.up("Control")
+    check("Ctrl dans un trou déjà gommé : le trait reste", seen(*gap) == [1, 0, 1], seen(*gap))
+    page.keyboard.down("Control")
+    page.mouse.click(522, 250)  # un simple clic sur un morceau restant
+    page.keyboard.up("Control")
+    check("Ctrl sur un morceau : tout le trait, autres morceaux compris", seen(*gap) == [0, 0, 0], seen(*gap))
+    undo()
+    check("annuler : les morceaux reviennent, le trou reste", seen(*gap) == [1, 0, 1], seen(*gap))
+    undo()
+    check("le clic Ctrl sans effet n'a pas compté dans l'annulation", seen(*gap) == [1, 1, 1], seen(*gap))
+
+    # Ctrl enfoncé puis lâché pendant le geste
+    page.mouse.move(400, 230)
+    page.mouse.down()
+    page.mouse.move(400, 285, steps=6)
+    page.keyboard.down("Control")
+    page.mouse.move(600, 285, steps=6)
+    page.mouse.move(600, 340, steps=6)
+    page.keyboard.up("Control")
+    page.mouse.move(700, 340, steps=6)
+    page.mouse.move(700, 410, steps=6)
+    page.mouse.up()
+    mixed = [(370, 250), (400, 250), (890, 250), (370, 320), (890, 320), (370, 390), (700, 390), (890, 390)]
+    check("Ctrl en cours de geste : zone, puis trait entier, puis zone", seen(*mixed) == [1, 0, 1, 0, 0, 1, 0, 1],
+          seen(*mixed))
+    undo()
+    check("un geste mêlé s'annule d'un coup", seen(*mixed) == [1] * 8, seen(*mixed))
+
+    brush(color="#0000ff")
+    ctrl_drag(page, (360, 460), (900, 460))
+    check("Ctrl avec le pinceau : il dessine comme avant", alpha(page, 600, 460) == [0, 0, 255, 255],
+          alpha(page, 600, 460))
+    brush(mode="pass")
+    ctrl_drag(page, (600, 230), (600, 480))
+    check("Ctrl en mode souris : rien", seen((370, 250), (370, 320), (600, 460)) == [1, 1, 1])
+
+    # un point posé (un seul clic) s'efface aussi ; deux traits superposés partent ensemble
+    page.evaluate("sendCommand('clear')")
+    brush(width=20)
+    page.mouse.click(500, 500)
+    brush(color="#ff0000")
+    drag(page, (360, 300), (900, 300))
+    brush(color="#0000ff")
+    drag(page, (360, 300), (900, 300))
+    brush(mode="erase", width=10)
+    ctrl_drag(page, (512, 520), (512, 480))
+    check("Ctrl : un point effacé", seen((500, 500), (370, 300)) == [0, 1])
+    ctrl_drag(page, (600, 280), (600, 320))
+    check("Ctrl : deux traits superposés partent tous les deux", alpha(page, 370, 300)[3] == 0, alpha(page, 370, 300))
+    undo()
+    check("et reviennent dans le même ordre", alpha(page, 370, 300) == [0, 0, 255, 255], alpha(page, 370, 300))
+
+    # « tout effacer » : Ctrl ne touche pas ce qui est avant
+    page.evaluate("sendCommand('clear')")
+    brush()
+    drag(page, (360, 420), (900, 420))
+    brush(mode="erase", width=30)
+    ctrl_drag(page, (600, 200), (600, 450))
+    undo()
+    check("après « tout effacer » : Ctrl ne retire que ce qu'on voit", seen((370, 420), (370, 300)) == [1, 0])
+    undo()
+    undo()
+    check("et les traits d'avant reviennent", seen((370, 300), (500, 500), (370, 420)) == [1, 0, 0])
+
+    # ce qui dépasse de la zone est invisible : le toucher n'efface rien
+    page.evaluate("sendCommand('clear')")
+    brush()
+    drag(page, (400, 300), (1100, 300))
+    brush(mode="erase", width=30)
+    ctrl_drag(page, (600, 450), (1030, 450), (1030, 250))
+    check("Ctrl hors de la zone : le trait qui en sort reste", seen((600, 300)) == [1])
+    ctrl_drag(page, (900, 280), (900, 320))
+    check("Ctrl dans la zone : il part", seen((600, 300)) == [0])
+    close(page, "gomme Ctrl, calque")
+
+
+# Envoie un geste d'un seul bloc : [type, x, y, Ctrl]. Permet les grands pas, sans points intermédiaires.
+GESTURE = """(steps) => {
+  canvas.setPointerCapture = () => {};  // pointeur inventé : la vraie capture le refuserait
+  for (const [type, x, y, ctrlKey] of steps) {
+    canvas.dispatchEvent(new PointerEvent(type, { pointerId: 9, clientX: x, clientY: y, button: 0, ctrlKey }));
+  }
+  delete canvas.setPointerCapture;
+}"""
+
+
+def test_eraser_ctrl_edges(browser):
+    """Ne compte que ce qu'on voit ; grands pas ; coups de gomme à la zone accumulés."""
+    region = {"displayId": "7", "shape": "rect", "bbox": {"x": 0.25, "y": 0.25, "w": 0.5, "h": 0.5}}  # 320..960 × 180..540
+    page = open_page(browser, "draw/overlay.html", {"region": region}, 1280, 720, 1.5)
+    wait(page, "document.getElementById('canvas').width > 0")
+    brush = lambda **k: page.evaluate("b => sendBrush(b)", {"color": "#00ff00", "width": 10, "mode": "draw", **k})
+    undo = lambda: page.evaluate("sendCommand('undo')")
+    wipe = lambda: page.evaluate("sendCommand('clear')")
+    green = lambda x, y: alpha(page, x, y) == [0, 255, 0, 255]
+    jump = lambda a, b: page.evaluate(GESTURE, [["pointerdown", *a, True], ["pointermove", *b, True],
+                                                ["pointerup", *b, True]])
+
+    brush()
+    drag(page, (500, 300), (985, 300), (985, 520))  # la fin dépasse de la zone
+    brush(mode="erase", width=60)
+    jump((955, 430), (955, 480))
+    check("Ctrl au bord : la gomme qui ne touche que la partie invisible ne retire rien", green(600, 300))
+    jump((955, 280), (955, 320))
+    check("Ctrl au bord : sur la partie visible, le trait part", alpha(page, 600, 300)[3] == 0)
+
+    wipe()
+    brush()
+    drag(page, (500, 250), (1100, 250), (1100, 500))
+    brush(mode="erase", width=30)
+    jump((900, 430), (1200, 430))
+    check("Ctrl : un grand pas qui sort de la zone ne retire rien d'invisible", green(600, 250))
+    jump((250, 250), (1150, 250))
+    check("Ctrl : un grand pas qui traverse la zone, bouts dehors, retire", alpha(page, 600, 250)[3] == 0)
+
+    wipe()
+    brush(width=2)
+    drag(page, (400, 300), (900, 300))
+    brush(mode="erase", width=10)
+    jump((600, 216), (600, 408))
+    check("Ctrl : un grand pas en travers d'un trait fin le retire", alpha(page, 500, 300)[3] == 0)
+    undo()
+    page.evaluate(GESTURE, [["pointerdown", 600, 216, True], ["pointerup", 600, 408, True]])
+    check("Ctrl : retrait au lâcher seulement, l'image est à jour", alpha(page, 500, 300)[3] == 0)
+
+    # coups de gomme accumulés : B (bleu) redessiné par-dessus le trou fait dans A (vert)
+    wipe()
+    brush()
+    drag(page, (360, 300), (900, 300))
+    brush(mode="erase", width=40)
+    drag(page, (500, 270), (500, 330))
+    brush(color="#0000ff")
+    drag(page, (360, 300), (900, 300))
+    brush(mode="erase", width=10)
+    drag(page, (488, 270), (488, 330))
+    brush(mode="erase", width=30)
+    jump((500, 300), (500, 300))
+    check("Ctrl : le trait du dessus part, celui qui est troué à cet endroit reste", green(370, 300),
+          alpha(page, 370, 300))
+
+    wipe()
+    brush()
+    drag(page, (360, 300), (900, 300))
+    brush(mode="erase", width=10)
+    drag(page, (360, 300), (900, 300))  # repassé exactement : il ne reste qu'une frange de lissage
+    brush(mode="erase", width=30)
+    jump((600, 270), (600, 330))
+    undo()
+    check("Ctrl sur un trait entièrement gommé : rien n'est retiré", green(600, 300))
+
+    wipe()
+    brush()
+    drag(page, (360, 400), (900, 400))
+    wipe()
+    brush(mode="erase", width=30)
+    jump((600, 370), (600, 430))
+    undo()
+    check("après « tout effacer » : Ctrl n'ajoute rien à annuler pour les traits d'avant", green(600, 400))
+    close(page, "gomme Ctrl, bords")
+
+    # forme libre en U : le creux (300..700 × 60..420) est invisible
+    shape = [[0.1, 0.1], [0.3, 0.1], [0.3, 0.7], [0.7, 0.7], [0.7, 0.1], [0.9, 0.1], [0.9, 0.9], [0.1, 0.9]]
+    region = {"displayId": "7", "shape": "free", "bbox": {"x": 0.1, "y": 0.1, "w": 0.8, "h": 0.8}, "points": shape}
+    page = open_page(browser, "draw/overlay.html", {"region": region}, 1000, 600)
+    wait(page, "document.getElementById('canvas').width > 0")
+    brush()
+    drag(page, (200, 500), (500, 500), (500, 200))  # monte dans le creux
+    brush(mode="erase", width=30)
+    page.evaluate(GESTURE, [["pointerdown", 200, 200, True], ["pointermove", 800, 200, True],
+                            ["pointerup", 800, 200, True]])
+    check("Ctrl en forme libre : ce qui est dans le creux ne compte pas", green(300, 500))
+    page.evaluate(GESTURE, [["pointerdown", 500, 470, True], ["pointermove", 500, 530, True],
+                            ["pointerup", 500, 530, True]])
+    check("Ctrl en forme libre : dans la forme, le trait part", alpha(page, 300, 500)[3] == 0)
+    close(page, "gomme Ctrl, forme libre")
+
+
+def test_eraser_ctrl_inputs(browser):
+    """Ctrl lu dans les événements du pointeur seuls (le calque n'a jamais le clavier) : souris, stylet, doigt."""
+    region = {"displayId": "7", "shape": "rect", "bbox": {"x": 0, "y": 0, "w": 1, "h": 1}}
+    page = open_page(browser, "draw/overlay.html", {"region": region}, 1000, 600)
+    wait(page, "document.getElementById('canvas').width > 0")
+    brush = lambda **k: page.evaluate("b => sendBrush(b)", {"color": "#00ff00", "width": 10, "mode": "draw", **k})
+    brush()
+    for y in (100, 200, 300, 400):
+        drag(page, (100, y), (900, y))
+    brush(mode="erase", width=30)
+    page.evaluate("""() => { window.keys = 0; window.kinds = new Set();
+        addEventListener('keydown', () => { keys++; });
+        canvas.addEventListener('pointerdown', (e) => kinds.add(e.pointerType + (e.ctrlKey ? '+ctrl' : ''))); }""")
+    cdp = page.context.new_cdp_session(page)
+    left = lambda: [int(alpha(page, 150, y)[3] > 0) for y in (100, 200, 300, 400)]
+
+    def pointer(kind, y, modifiers):
+        for name, dy, buttons in (("mousePressed", -30, 1), ("mouseMoved", 30, 1), ("mouseReleased", 30, 0)):
+            cdp.send("Input.dispatchMouseEvent", {"type": name, "x": 500, "y": y + dy, "button": "left",
+                                                  "buttons": buttons, "modifiers": modifiers, "pointerType": kind})
+
+    def finger(y, modifiers):
+        for name, dy in (("touchStart", -30), ("touchMove", 0), ("touchMove", 30), ("touchEnd", None)):
+            cdp.send("Input.dispatchTouchEvent", {"type": name, "modifiers": modifiers,
+                                                  "touchPoints": [] if dy is None else [{"x": 500, "y": y + dy}]})
+        page.wait_for_timeout(100)
+
+    pointer("mouse", 100, 2)  # 2 = Ctrl
+    check("Ctrl sans aucune touche reçue par la page : souris", left() == [0, 1, 1, 1], left())
+    pointer("pen", 200, 2)
+    check("Ctrl : stylet", left() == [0, 0, 1, 1], left())
+    finger(300, 2)
+    check("Ctrl : doigt", left() == [0, 0, 0, 1], left())
+    finger(400, 0)
+    check("doigt sans Ctrl : la zone seule", left() == [0, 0, 0, 1] and alpha(page, 500, 400)[3] == 0, left())
+    got = page.evaluate("[[...kinds].sort(), keys]")
+    check("les trois sortes de pointeur, sans touche", got == [["mouse+ctrl", "pen+ctrl", "touch", "touch+ctrl"], 0], got)
+    close(page, "gomme Ctrl, pointeurs")
+
+
+def test_eraser_ctrl_editor(browser):
+    page = editor_page(browser, 1600, 900)
+    probes = [(400, 450), (1200, 450), (400, 700), (300, 170)]
+    drag(page, client(page, 100, 450), client(page, 1300, 450))
+    drag(page, client(page, 100, 700), client(page, 1300, 700))
+    page.click("[data-mode=erase]")
+    check("retouche : l'infobulle de la gomme nomme Ctrl",
+          "Ctrl" in page.get_attribute("[data-mode=erase]", "title"))
+    page.fill("#width", "30")
+    signalled = len(calls(page, "editorChanged"))
+    cross = lambda: ctrl_drag(page, client(page, 700, 380), client(page, 700, 520))
+    cross()
+    gone, back = [BLUE, CLEAR, RED, GREY], [RED, RED, RED, GREY]
+    out = export(page, probes)["pixels"]
+    check("retouche : Ctrl retire le trait entier, l'image reste", out == gone, out)
+    check("retouche : le retrait est signalé comme un changement", len(calls(page, "editorChanged")) == signalled + 1)
+    page.click("#undo")
+    check("retouche : Annuler rend le trait", export(page, probes)["pixels"] == back)
+    cross()
+    page.keyboard.press("Control+z")
+    check("retouche : Ctrl+Z rend le trait", export(page, probes)["pixels"] == back)
+    page.mouse.move(*client(page, 700, 380))
+    page.keyboard.down("Control")
+    page.mouse.down()
+    page.mouse.move(*client(page, 700, 520), steps=6)
+    page.keyboard.press("z")  # Ctrl+Z bouton de souris encore enfoncé
+    page.mouse.move(*client(page, 700, 760), steps=12)
+    page.mouse.up()
+    page.keyboard.up("Control")
+    check("retouche : Ctrl+Z pendant le geste rend le trait et arrête le geste",
+          export(page, probes)["pixels"] == back)
+    close(page, "gomme Ctrl, retouche")
+
+
+def test_eraser_ctrl_speed(browser):
+    page = editor_page(browser, 7680, 4320, 1600, 900, 1)
+    page.evaluate("""() => {
+        window.send = (type, x, y, ctrlKey) => {
+            const r = canvas.getBoundingClientRect();
+            canvas.dispatchEvent(new PointerEvent(type,
+                { pointerId: 1, clientX: r.left + x, clientY: r.top + y, button: 0, ctrlKey }));
+        };
+        canvas.setPointerCapture = () => {};
+        const w = canvas.getBoundingClientRect().width;
+        for (let s = 0; s < 500; s++) {  // 500 traits de 200 points
+            const y = 20 + s % 100 * 4, x = 10 + Math.floor(s / 100) * (w - 20) / 5;
+            send('pointerdown', x, y);
+            for (let i = 1; i < 200; i++) send('pointermove', x + i * (w - 20) / 1100, y + (i % 7));
+            send('pointerup', x + 199 * (w - 20) / 1100, y);
+        }
+    }""")
+    # un geste de la gomme : durée moyenne et maximale d'un déplacement, image comprise
+    sweep = """([ctrl, points]) => {
+        const times = [];
+        send('pointerdown', ...points[0], ctrl);
+        for (const p of points.slice(1)) {
+            const start = performance.now();
+            send('pointermove', ...p, ctrl);
+            canvas.getContext('2d').getImageData(0, 0, 1, 1);
+            times.push(performance.now() - start);
+        }
+        send('pointerup', ...points[points.length - 1], ctrl);
+        return [times.reduce((a, b) => a + b, 0) / times.length, Math.max(...times)];
+    }"""
+    page.click("[data-mode=erase]")
+    page.fill("#width", "20")
+    height = page.evaluate("canvas.getBoundingClientRect().height")
+    empty = page.evaluate(sweep, [True, [[20 + i * 15, height - 30] for i in range(60)]])
+    down = [[300, 5 + i * 8] for i in range(55)]
+    removing = page.evaluate(sweep, [True, down])
+    ink = "([x, y]) => { const k = canvas.width / canvas.getBoundingClientRect().width; " \
+          "return canvas.getContext('2d').getImageData(x * k, y * k, 1, 1).data[3]; }"
+    check("vitesse : le geste a bien retiré des traits", page.evaluate(ink, [300, 21]) == 0)
+    page.click("#undo")
+    check("vitesse : et l'annulation les rend", page.evaluate(ink, [300, 21]) > 0)
+    page.evaluate(sweep, [False, down])  # coup de gomme à la zone : le test au pixel sert ensuite
+    erased = page.evaluate(sweep, [True, down])
+    fast = page.evaluate(sweep, [True, [[5, 5], [page.evaluate("canvas.getBoundingClientRect().width") - 5, height - 5]]])
+    print("8K, 500 traits, 100 000 points (rendu logiciel), ms par déplacement, moyenne / max : "
+          f"gomme Ctrl dans le vide {empty[0]:.1f} / {empty[1]:.1f}, en retirant des traits {removing[0]:.0f} / "
+          f"{removing[1]:.0f}, dans une zone déjà gommée {erased[0]:.1f} / {erased[1]:.1f}, "
+          f"d'un coin à l'autre en un seul pas {fast[1]:.0f}")
+
+    # le plus lent : 100 traits entièrement gommés à la zone, la gomme avec Ctrl à cheval sur le bord du trou
+    page.click("#clear")
+    page.click("[data-mode=draw]")
+    page.fill("#width", "5")
+    page.evaluate("""() => { for (let s = 0; s < 100; s++) {
+        send('pointerdown', 100, 100 + s % 10); for (let i = 1; i < 200; i++) send('pointermove', 100 + i * 4, 100 + s % 10);
+        send('pointerup', 896, 100 + s % 10); } }""")
+    page.click("[data-mode=erase]")
+    page.fill("#width", "40")
+    page.evaluate(sweep, [False, [[80, 104], [920, 104]]])
+    page.fill("#width", "20")
+    edge = page.evaluate(sweep, [True, [[200 + i * 10, 116] for i in range(50)]])
+    print(f"8K : le long d'une zone gommée sur 100 traits, ms par déplacement, moyenne / max : "
+          f"{edge[0]:.1f} / {edge[1]:.1f}")
+    close(page, "gomme Ctrl, vitesse")
+
+
 def test_themes(browser):
     select = {"options": {"shape": "rect", "displayId": "7"},
               "displays": [{"id": "7", "bounds": {"x": 0, "y": 0, "width": 960, "height": 540}, "scaleFactor": 1}]}
@@ -887,7 +1240,9 @@ def test_languages(browser):
 
 with sync_playwright() as p:
     browser = p.chromium.launch(args=["--disable-audio-output", "--mute-audio"])
-    for test in (test_select, test_overlay, test_bar, test_editor, test_wheel, test_long_history, test_themes, test_languages):
+    for test in (test_select, test_overlay, test_bar, test_editor, test_wheel, test_long_history, test_eraser_ctrl_overlay,
+                 test_eraser_ctrl_edges,
+                 test_eraser_ctrl_inputs, test_eraser_ctrl_editor, test_eraser_ctrl_speed, test_themes, test_languages):
         test(browser)
     browser.close()
 

@@ -3,7 +3,8 @@
 (async () => {
   const canvas = document.getElementById('canvas');
   const brush = { ...window.Brush.defaults(), mode: 'pass' };
-  const painter = window.Brush.attach(canvas, () => brush);
+  let outline = null; // forme libre, en fractions du canvas
+  const painter = window.Brush.attach(canvas, () => brush, () => outline);
 
   // abonnements avant toute attente, pour ne rien manquer
   window.api.onBrush((next) => {
@@ -22,9 +23,8 @@
   });
   if (shape === 'free' && points) {
     // clip-path limite à la fois l'affichage et la souris à la forme
-    canvas.style.clipPath = `polygon(${points
-      .map(([x, y]) => `${percent((x - bbox.x) / bbox.w)} ${percent((y - bbox.y) / bbox.h)}`)
-      .join(', ')})`;
+    outline = points.map(([x, y]) => [(x - bbox.x) / bbox.w, (y - bbox.y) / bbox.h]);
+    canvas.style.clipPath = `polygon(${outline.map(([x, y]) => `${percent(x)} ${percent(y)}`).join(', ')})`;
   }
 
   // La taille du dessin ne change plus après le premier trait (redimensionner l'effacerait).

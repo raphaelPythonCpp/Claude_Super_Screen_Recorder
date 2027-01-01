@@ -65,8 +65,10 @@ Pinceau en direct (`overlay.html` transparent sur l'écran choisi, filmé ; comm
 - `getEditorImage(): Promise<Uint8Array>`
 - `savePng(png): Promise<string|null>` (« Enregistrer sous »), `copyPng(png): Promise<void>`
 
-`src/common/brush.js` : `window.Brush.attach(canvas, getBrush)` rend `{undo(), clear()}` ; dessine au pointeur,
-gomme par `destination-out`, coordonnées en pixels du canvas (tient compte de l'échelle d'affichage).
+`src/common/brush.js` : `window.Brush.attach(canvas, getBrush, getOutline?)` rend `{undo(), clear()}` ; dessine au pointeur,
+gomme par `destination-out`, coordonnées en pixels du canvas (tient compte de l'échelle d'affichage). Gomme avec
+Ctrl (lu dans les événements du pointeur, le calque n'ayant jamais le clavier) : les traits touchés là où on les
+voit (ni au-delà de la zone, ni dans un trou déjà gommé) sont retirés en entier, et le geste s'annule d'un coup.
 
 ## Fonctionnement
 

@@ -105,15 +105,16 @@ const send = (win, type, [x, y], extra = {}) => {
     button: 'left', clickCount: 1, ...extra,
   });
 };
-const mouse = async (win, points) => {
-  send(win, 'mouseMove', points[0]);
-  send(win, 'mouseDown', points[0]);
+const mouse = async (win, points, modifiers = []) => {
+  send(win, 'mouseMove', points[0], { modifiers });
+  send(win, 'mouseDown', points[0], { modifiers });
   for (const point of points.slice(1)) {
     await wait(20);
-    send(win, 'mouseMove', point, { modifiers: ['leftButtonDown'] }); // sinon Chromium croit le bouton relâché
+    // sans « leftButtonDown », Chromium croit le bouton relâché
+    send(win, 'mouseMove', point, { modifiers: ['leftButtonDown', ...modifiers] });
   }
   await wait(40);
-  send(win, 'mouseUp', points.at(-1));
+  send(win, 'mouseUp', points.at(-1), { modifiers });
   await wait(100);
 };
 const key = (win, keyCode, modifiers = []) => {
@@ -649,6 +650,20 @@ async function tests() {
     await wait(120);
     await mouse(overlay, [[1200, 590], [1200, 650]]); // efface un morceau du trait rouge
     await step('gomme');
+    // avec Ctrl (lu dans la souris : le calque n'a pas le clavier), le trait entier ; puis annuler le rend
+    const inked = () => value(overlay, `(() => { const c = document.querySelector('#canvas'), r = c.getBoundingClientRect();
+      const g = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true }); // relu sur une copie
+      return [620, 700].map((y) => {
+        g.clearRect(0, 0, 1, 1);
+        g.drawImage(c, Math.floor((1100 - r.left) * c.width / r.width), Math.floor((y - r.top) * c.height / r.height), 1, 1, 0, 0, 1, 1);
+        return Number(g.getImageData(0, 0, 1, 1).data[3] > 0);
+      }); })()`);
+    assert.equal(overlay.isFocusable(), false);
+    await mouse(overlay, [[1300, 590], [1300, 650]], ['control']);
+    assert.deepEqual(await inked(), [0, 1], 'Ctrl : trait rouge entier effacé, bleu intact');
+    await press(bar, '#undo');
+    await wait(150);
+    assert.deepEqual(await inked(), [1, 1], 'annuler rend le trait');
     await press(bar, '#clear');
     await step('efface');
     await press(bar, '#undo');

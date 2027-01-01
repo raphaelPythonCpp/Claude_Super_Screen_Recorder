@@ -145,6 +145,7 @@
     ['Souris', 'Mouse', '鼠标'],
     ['Dessiner', 'Draw', '绘画'],
     ['Gomme', 'Eraser', '橡皮擦'],
+    ['Gomme (Ctrl : efface le trait entier)', 'Eraser (Ctrl: erases the whole stroke)', '橡皮擦（按住 Ctrl：擦除整条线）'],
     ['Cercle chromatique', 'Colour wheel', '色轮'],
     ['Cercle chromatique : flèches pour choisir la couleur', 'Colour wheel: use the arrow keys to pick a colour', '色轮：用方向键选择颜色'],
     ['Bleu', 'Blue', '蓝色'],
@@ -171,7 +172,7 @@
 
     // retouche d'une capture
     ['Retouche de la capture', 'Edit the screenshot', '编辑截图'],
-    ['Gomme : efface seulement les dessins', 'Eraser: removes only your drawings', '橡皮擦：仅擦除所画内容'],
+    ['Gomme : efface seulement les dessins (Ctrl : le trait entier)', 'Eraser: removes only your drawings (Ctrl: the whole stroke)', '橡皮擦：仅擦除所画内容（按住 Ctrl：整条擦除）'],
     ['Copier', 'Copy', '复制'],
     ['Enregistrer', 'Save', '保存'],
     ['Préparation…', 'Preparing…', '正在处理…'],

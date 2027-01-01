@@ -68,7 +68,7 @@ Vos captures et vidéos enregistrées sont conservées.
 - Webcam incrustée : taille, position, forme ; pendant la vidéo, on la déplace et on l'agrandit à la souris.
 - Pendant la vidéo, la fenêtre se cache et une petite **barre, absente de la vidéo**, commande tout : arrêter (en cliquant sur le temps), pause, micro, son du PC, webcam, pinceau, photo, recommencer. Horizontale ou verticale, on la déplace par ses points (à gauche ou en haut) ; `Ctrl+Maj+F9` la masque ou la rappelle.
 - Vitesse des vidéos réglable avant l'enregistrement, voix naturelle.
-- Pinceau pour annoter, gomme, couleurs (cinq pastilles et un cercle chromatique) et épaisseur.
+- Pinceau pour annoter, gomme (avec `Ctrl` enfoncé, elle efface le trait entier), couleurs (cinq pastilles et un cercle chromatique) et épaisseur.
 - Thème Auto, Clair ou Sombre. Interface en français, anglais (UK) ou chinois simplifié, au choix (à la première ouverture : la langue de Windows). La langue se choisit aussi au début de l'installation.
 
 ## Licences
