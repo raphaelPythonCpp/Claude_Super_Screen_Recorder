@@ -910,6 +910,16 @@ def test_eraser_ctrl_overlay(browser):
     check("Ctrl hors de la zone : le trait qui en sort reste", seen((600, 300)) == [1])
     ctrl_drag(page, (900, 280), (900, 320))
     check("Ctrl dans la zone : il part", seen((600, 300)) == [0])
+
+    # « tout effacer » quand Ctrl a déjà tout retiré : il n'ajoute rien, un seul « annuler » rend le trait
+    page.evaluate("sendCommand('clear')")
+    brush()
+    drag(page, (400, 300), (900, 300))
+    brush(mode="erase", width=30)
+    ctrl_drag(page, (600, 280), (600, 320))
+    page.evaluate("sendCommand('clear')")
+    undo()
+    check("« tout effacer » sur un écran vidé par Ctrl : un seul « annuler » suffit", seen((600, 300)) == [1])
     close(page, "gomme Ctrl, calque")
 
 

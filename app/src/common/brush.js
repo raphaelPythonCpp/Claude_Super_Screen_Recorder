@@ -278,7 +278,10 @@ window.Brush = (() => {
       },
       clear() {
         gesture = null;
-        if (!history.length || history[history.length - 1].clear) return false;
+        // rien à effacer depuis le dernier « tout effacer » (les traits retirés avec Ctrl ne comptent plus)
+        let i = history.length - 1;
+        while (i >= 0 && !history[i].clear && !(history[i].points && !history[i].erase && !history[i].hidden)) i--;
+        if (i < 0 || history[i].clear) return false;
         history.push({ clear: true });
         redraw();
         return true;
