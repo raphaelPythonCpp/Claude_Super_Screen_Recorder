@@ -11,10 +11,6 @@ README 提供 3 种语言：点击语言名称即可展开或收起内容。
 
 <img src="images/demo.gif" width="80%" alt="Démonstration : choisir la zone, filmer, dessiner, enregistrer">
 
-<img src="images/capture.png" width="32%" alt="Fenêtre de capture">
-<img src="images/video.png" width="32%" alt="Réglages d'une vidéo">
-<img src="images/sombre.png" width="32%" alt="Thème sombre">
-
 <sub>La vraie application, filmée hors Windows sur un bureau fictif.<br>
 The real application, filmed outside Windows on a made-up desktop.<br>
 真实的应用程序，在非 Windows 系统的虚构桌面上拍摄。</sub>
