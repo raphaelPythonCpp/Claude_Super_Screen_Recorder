@@ -264,7 +264,7 @@ def paquets(makensis, version):
         for f in fichiers:
             z.write(SORTIE / f, (Path(SORTIE.name) / f).as_posix())
 
-    installateur = Path(f"{base}-Installation.exe")
+    installateur = base.parent / "SuperScreenRecorder-Installateur.exe"  # nom de l'application + « Installateur »
     print("Installateur...", flush=True)
     dossiers = sorted({d for f in fichiers for d in f.parents}, key=lambda d: (len(d.parts), d.as_posix()))
 

@@ -10,11 +10,13 @@
 
 <sub>Mot de passe du site : <code>superscreenrecorder_visiteur</code></sub>
 
-[![⬇ Télécharger l'installateur](https://img.shields.io/badge/%E2%AC%87_T%C3%A9l%C3%A9charger_l%27installateur-0067C0?style=for-the-badge)](https://github.com/raphaelPythonCpp/Claude_Super_Screen_Recorder/releases/download/v1.0.0/SuperScreenRecorder-1.0.0-Installation.exe)
+[![⬇ Télécharger l'installateur](https://img.shields.io/badge/%E2%AC%87_T%C3%A9l%C3%A9charger_l%27installateur-0067C0?style=for-the-badge)](https://github.com/raphaelPythonCpp/Claude_Super_Screen_Recorder/releases/download/v1.0.0/SuperScreenRecorder-Installateur.exe)
 
 [![⬇ Version sans installation (zip)](https://img.shields.io/badge/%E2%AC%87_Version_sans_installation_(zip)-555555?style=for-the-badge)](https://github.com/raphaelPythonCpp/Claude_Super_Screen_Recorder/releases/download/v1.0.0/SuperScreenRecorder-1.0.0-Windows.zip)
 
-Windows 10 (version 2004 ou plus récente) ou Windows 11, 64 bits · environ 1 Go libre · gratuit
+Windows 10 (version 2004 ou plus récente) ou Windows 11, 64 bits · gratuit
+
+À télécharger : installateur **142 Mo**, zip **198 Mo** · une fois installée : **486 Mo** (environ 1 Go libre pendant l'installation)
 
 ⚠️ Pas encore essayée sur un vrai PC Windows.
 
@@ -29,7 +31,7 @@ Windows 10 (version 2004 ou plus récente) ou Windows 11, 64 bits · environ 1 G
 ## Installer (conseillé)
 
 1. Cliquez sur **Télécharger l'installateur**, ci-dessus. Si le navigateur retient le fichier, choisissez de le **conserver**.
-2. Ouvrez le fichier **SuperScreenRecorder-1.0.0-Installation.exe**, dans le dossier **Téléchargements**.
+2. Ouvrez le fichier **SuperScreenRecorder-Installateur.exe**, dans le dossier **Téléchargements**.
 3. Si Windows affiche « Windows a protégé votre ordinateur » : cliquez sur **Informations complémentaires**, puis sur **Exécuter quand même** (le programme n'est pas signé).
 4. Cliquez sur **Installer**, attendez la fin, puis cliquez sur **Fermer** : l'application s'ouvre.
 
@@ -75,7 +77,8 @@ L'application contient Electron (licence MIT) et FFmpeg, version « essentials �
 
 ---
 
-## vibe codé par Raphaël Garivier en utilisant Claude Sonnet 5.6 (High et xHigh) de décembre 2026 à janvier 2027
+## Vibe codage
 
-**Vibe codé :** tout le code (application, installateur, tests), l'icône, les images de démonstration et ce README.  
-**Fait par Raphaël lui-même :** seulement l'idée, la demande de départ, les choix de design et les demandes de modification.
+- vibe codé par Raphaël Garivier en utilisant Claude Sonnet 5.6 (High et xHigh) de décembre 2026 à janvier 2027
+- Vibe codé : tout le code (application, installateur, tests), l'icône, les images de démonstration et ce README.
+- Fait par Raphaël lui-même : seulement l'idée, la demande de départ, les choix de design et les demandes de modification.
