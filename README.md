@@ -22,12 +22,12 @@ The real application, filmed outside Windows on a made-up desktop.<br>
 
 <div align="center">
 
-[![🌐 Voir le site](https://img.shields.io/badge/%F0%9F%8C%90%20Voir%20le%20site-FFD000?style=for-the-badge)](https://super-screen-recorder.pages.dev)
+<a href="https://super-screen-recorder.pages.dev"><img src="images/boutons/site-fr.svg" height="73" alt="Voir le site"></a>
 
 <sub>Mot de passe du site : <code>superscreenrecorder_visiteur</code></sub>
 
-[![⬇ Télécharger l'installateur](https://img.shields.io/badge/%E2%AC%87%20T%C3%A9l%C3%A9charger%20l%27installateur-0067C0?style=for-the-badge)](https://github.com/raphaelPythonCpp/Super-Screen-Recorder/releases/download/v1.0.0/SuperScreenRecorder-Installateur.exe)
-[![⬇ Version sans installation (zip)](https://img.shields.io/badge/%E2%AC%87%20Version%20sans%20installation%20%28zip%29-555555?style=for-the-badge)](https://github.com/raphaelPythonCpp/Super-Screen-Recorder/releases/download/v1.0.0/SuperScreenRecorder-1.0.0-Windows.zip)
+<a href="https://github.com/raphaelPythonCpp/Super-Screen-Recorder/releases/download/v1.0.0/SuperScreenRecorder-Installateur.exe"><img src="images/boutons/installateur-fr.svg" height="73" alt="Télécharger l'installateur (134 Mo)"></a>
+<a href="https://github.com/raphaelPythonCpp/Super-Screen-Recorder/releases/download/v1.0.0/SuperScreenRecorder-1.0.0-Windows.zip"><img src="images/boutons/zip-fr.svg" height="73" alt="Télécharger la version sans installation (zip, 187 Mo)"></a>
 
 </div>
 
@@ -65,7 +65,7 @@ Pendant une vidéo, la fenêtre se cache et une petite **barre, absente de la vi
 
 ### Avec l'installateur (conseillé)
 
-1. Cliquez sur **Télécharger l'installateur**, en haut. Si le navigateur retient le fichier, choisissez de le
+1. Cliquez sur **Installateur**, en haut. Si le navigateur retient le fichier, choisissez de le
    **conserver**.
 2. Ouvrez le fichier **SuperScreenRecorder-Installateur.exe**, dans le dossier **Téléchargements**.
 3. Si Windows affiche « Windows a protégé votre ordinateur » : cliquez sur **Informations complémentaires**, puis sur
@@ -78,7 +78,7 @@ Aucun mot de passe administrateur n'est demandé.
 
 ### Sans installation
 
-1. Cliquez sur **Version sans installation (zip)**, en haut.
+1. Cliquez sur **Sans installation**, en haut.
 2. Dans **Téléchargements**, faites un clic droit sur le fichier zip, puis **Extraire tout**, puis **Extraire**. Ne
    lancez pas le programme depuis l'intérieur du zip.
 3. Ouvrez le dossier **SuperScreenRecorder-Windows** obtenu et double-cliquez sur **Super Screen Recorder.exe**.
@@ -161,12 +161,12 @@ L'application contient Electron (licence MIT) et FFmpeg, version « essentials �
 
 <div align="center">
 
-[![🌐 View the website](https://img.shields.io/badge/%F0%9F%8C%90%20View%20the%20website-FFD000?style=for-the-badge)](https://super-screen-recorder.pages.dev)
+<a href="https://super-screen-recorder.pages.dev"><img src="images/boutons/site-en.svg" height="73" alt="View the website"></a>
 
 <sub>Website password: <code>superscreenrecorder_visiteur</code></sub>
 
-[![⬇ Download the installer](https://img.shields.io/badge/%E2%AC%87%20Download%20the%20installer-0067C0?style=for-the-badge)](https://github.com/raphaelPythonCpp/Super-Screen-Recorder/releases/download/v1.0.0/SuperScreenRecorder-Installateur.exe)
-[![⬇ No-install version (zip)](https://img.shields.io/badge/%E2%AC%87%20No--install%20version%20%28zip%29-555555?style=for-the-badge)](https://github.com/raphaelPythonCpp/Super-Screen-Recorder/releases/download/v1.0.0/SuperScreenRecorder-1.0.0-Windows.zip)
+<a href="https://github.com/raphaelPythonCpp/Super-Screen-Recorder/releases/download/v1.0.0/SuperScreenRecorder-Installateur.exe"><img src="images/boutons/installateur-en.svg" height="73" alt="Download the installer (134 MB)"></a>
+<a href="https://github.com/raphaelPythonCpp/Super-Screen-Recorder/releases/download/v1.0.0/SuperScreenRecorder-1.0.0-Windows.zip"><img src="images/boutons/zip-en.svg" height="73" alt="Download the no-install version (zip, 187 MB)"></a>
 
 </div>
 
@@ -204,7 +204,7 @@ is recording, the window hides and a small **bar, absent from the video**, contr
 
 ### With the installer (recommended)
 
-1. Click **Download the installer**, at the top. If the browser holds the file back, choose to **keep** it.
+1. Click **Installer**, at the top. If the browser holds the file back, choose to **keep** it.
 2. Open **SuperScreenRecorder-Installateur.exe**, in the **Downloads** folder.
 3. If Windows shows “Windows protected your PC”: click **More info**, then **Run anyway** (the program is not signed).
 4. Choose the language and click **OK**, then **Install**; wait for it to finish and click **Close**: the application
@@ -215,7 +215,7 @@ password is asked for.
 
 ### Without installing
 
-1. Click **No-install version (zip)**, at the top.
+1. Click **No install**, at the top.
 2. In **Downloads**, right-click the zip file, then **Extract All**, then **Extract**. Do not run the program from inside
    the zip.
 3. Open the **SuperScreenRecorder-Windows** folder you get and double-click **Super Screen Recorder.exe**.
@@ -296,12 +296,12 @@ The application includes Electron (MIT licence) and FFmpeg, the “essentials”
 
 <div align="center">
 
-[![🌐 访问网站](https://img.shields.io/badge/%F0%9F%8C%90%20%E8%AE%BF%E9%97%AE%E7%BD%91%E7%AB%99-FFD000?style=for-the-badge)](https://super-screen-recorder.pages.dev)
+<a href="https://super-screen-recorder.pages.dev"><img src="images/boutons/site-zh.svg" height="73" alt="访问网站"></a>
 
 <sub>网站密码： <code>superscreenrecorder_visiteur</code></sub>
 
-[![⬇ 下载安装程序](https://img.shields.io/badge/%E2%AC%87%20%E4%B8%8B%E8%BD%BD%E5%AE%89%E8%A3%85%E7%A8%8B%E5%BA%8F-0067C0?style=for-the-badge)](https://github.com/raphaelPythonCpp/Super-Screen-Recorder/releases/download/v1.0.0/SuperScreenRecorder-Installateur.exe)
-[![⬇ 免安装版（zip）](https://img.shields.io/badge/%E2%AC%87%20%E5%85%8D%E5%AE%89%E8%A3%85%E7%89%88%EF%BC%88zip%EF%BC%89-555555?style=for-the-badge)](https://github.com/raphaelPythonCpp/Super-Screen-Recorder/releases/download/v1.0.0/SuperScreenRecorder-1.0.0-Windows.zip)
+<a href="https://github.com/raphaelPythonCpp/Super-Screen-Recorder/releases/download/v1.0.0/SuperScreenRecorder-Installateur.exe"><img src="images/boutons/installateur-zh.svg" height="73" alt="下载安装程序（134 MB）"></a>
+<a href="https://github.com/raphaelPythonCpp/Super-Screen-Recorder/releases/download/v1.0.0/SuperScreenRecorder-1.0.0-Windows.zip"><img src="images/boutons/zip-zh.svg" height="73" alt="下载免安装版（zip，187 MB）"></a>
 
 </div>
 
@@ -337,7 +337,7 @@ Super Screen Recorder 用于在 Windows 电脑上截图和录屏：全屏、矩�
 
 ### 使用安装程序（推荐）
 
-1. 点击顶部的**下载安装程序**。如果浏览器拦下了文件，请选择**保留**。
+1. 点击顶部的**安装程序**。如果浏览器拦下了文件，请选择**保留**。
 2. 打开**下载**文件夹中的 **SuperScreenRecorder-Installateur.exe**。
 3. 如果 Windows 显示“Windows 已保护你的电脑”：点击**更多信息**，再点击**仍要运行**（该程序没有数字签名）。
 4. 选择语言并点击 **OK**，然后点击**安装**；完成后点击**关闭**，应用随即打开。
@@ -346,7 +346,7 @@ Super Screen Recorder 用于在 Windows 电脑上截图和录屏：全屏、矩�
 
 ### 免安装
 
-1. 点击顶部的**免安装版（zip）**。
+1. 点击顶部的**免安装版**。
 2. 在**下载**文件夹中右键单击 zip 文件，选择**全部解压缩**，再点击**提取**。不要直接在 zip 里运行程序。
 3. 打开得到的 **SuperScreenRecorder-Windows** 文件夹，双击 **Super Screen Recorder.exe**。
 4. 如果 Windows 发出警告：点击**更多信息**，再点击**仍要运行**。

@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Dessine les images du README : l'icône penchée de chaque côté du titre, la barre d'enregistrement à côté du texte de
-présentation, et les tableaux en couleurs (large et étroit pour le téléphone, thème clair et sombre).
+présentation, les boutons en forme d'écran de moniteur, et les tableaux en couleurs (large et étroit pour le téléphone,
+thème clair et sombre).
 
 Les textes sont ci-dessous : les modifier ici puis relancer `python3 images/dessiner.py`. Le script met aussi à jour le
-texte de remplacement (alt) des tableaux dans README.md. Textes des tableaux convertis en tracés : même rendu partout.
+texte de remplacement (alt) des tableaux dans README.md. Textes des boutons et des tableaux convertis en tracés : même rendu partout.
 Nécessite fontTools, Playwright (Chromium) et les polices Roboto et Noto Sans CJK.
 """
 import base64
@@ -24,6 +25,14 @@ NOTO = "/usr/share/fonts/opentype/noto/NotoSansCJK-{}.ttc"
 # ---------- textes ----------
 
 LEGENDES = {"fr": "Image : l'application", "en": "Image: the app", "zh": "图片：应用本身"}
+
+# titre et précision de chaque bouton
+BOUTONS = {
+    "fr": {"site": ("Voir le site", "en ligne"), "installateur": ("Installateur", "Windows · 134 Mo"), "zip": ("Sans installation", "zip · 187 Mo")},
+    "en": {"site": ("View the website", "online"), "installateur": ("Installer", "Windows · 134 MB"), "zip": ("No install", "zip · 187 MB")},
+    "zh": {"site": ("访问网站", "在线"), "installateur": ("安装程序", "Windows · 134 MB"), "zip": ("免安装版", "zip · 187 MB")},
+}
+COULEURS = {"site": "#d92b21", "installateur": "#0067c0", "zip": "#34343a"}  # couleur de l'écran de chaque bouton
 
 DOSSIERS = ("app/", "tools/", "tests/", "images/", "ARCHITECTURE.md")
 
@@ -156,7 +165,7 @@ def presentation():
         navigateur.close()
 
 
-# ---------- tableaux ----------
+# ---------- tableaux et boutons ----------
 
 # fond, encre, bord, ombre : le noir de l'icône, le rouge du bouton d'enregistrement, le bleu de l'application
 TUILES = (("#19191b", "#fff", "#5a5a62", "#000"), ("#d92b21", "#fff", "#ff7a70", "#8f0f09"),
@@ -277,6 +286,33 @@ def cartes(d, entete, lignes, encre, alt):
     return d.svg(360, y - 3, alt)
 
 
+def figure(nom, cx, cy):
+    """Le globe pour le site, la flèche de téléchargement pour les deux fichiers."""
+    if nom == "site":
+        return (f'<g fill="none" stroke="#fff" stroke-width="2.5"><circle cx="{cx}" cy="{cy}" r="13"/>'
+                f'<ellipse cx="{cx}" cy="{cy}" rx="6" ry="13"/><path d="M{cx - 13} {cy}h26"/></g>')
+    return (f'<path d="M{cx} {cy - 13}v18M{cx - 9} {cy - 4}l9 9 9-9M{cx - 11} {cy + 13}h22" fill="none" stroke="#fff" '
+            'stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>')
+
+
+def boutons():
+    """Un écran de moniteur par bouton, à voyant rouge, la largeur ajustée au texte (dessin 2D, choisi sur planche)."""
+    (ICI / "boutons").mkdir(exist_ok=True)
+    for langue, tous in BOUTONS.items():
+        for nom, (titre_, precision) in tous.items():
+            d = Dessin()
+            largeur = round(82 + max(d.largeur(titre_, 18, gras=True), d.largeur(precision, 12.5)))
+            milieu = largeur / 2
+            d.rect(.5, .5, largeur - 1, 65, 11, "#19191b", 1, ' stroke="#6b6b73"')
+            d.rect(5, 5, largeur - 10, 51, 6, COULEURS[nom])
+            d.corps.append(f'<circle cx="{milieu}" cy="61" r="2.2" fill="#d92b21"/><path d="M{milieu - 8} 66h16l3 5h-22z" fill="#6b6b73"/>')
+            d.rect(milieu - 28, 70, 56, 3, 1.5, "#6b6b73")
+            d.corps.append(figure(nom, 35, 30))
+            d.texte(titre_, 62, 27, 18, "#fff", gras=True)
+            d.texte(precision, 62, 46, 12.5, "#fff")
+            (ICI / "boutons" / f"{nom}-{langue}.svg").write_text(d.svg(largeur, 73, f"{titre_}, {precision}"), encoding="utf-8")
+
+
 def texte_alt(entete, lignes):
     return " | ".join(entete) + ". " + " ".join((" : " if len(ligne) == 2 else " | ").join(ligne) + "." for ligne in lignes)
 
@@ -305,6 +341,7 @@ def tableaux():
 if __name__ == "__main__":
     titre()
     presentation()
+    boutons()
     tableaux()
-    fichiers = [f for motif in ("titre/*.svg", "presentation-*.png", "tableaux/*.svg") for f in ICI.glob(motif)]
+    fichiers = [f for motif in ("titre/*.svg", "presentation-*.png", "boutons/*.svg", "tableaux/*.svg") for f in ICI.glob(motif)]
     print(f"{len(fichiers)} images, {sum(f.stat().st_size for f in fichiers) / 1000:.0f} Ko au total")
