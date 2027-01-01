@@ -33,7 +33,7 @@ The real application, filmed outside Windows on a made-up desktop.<br>
 
 <h3><div><h3><div><h3>Présentation</h3></div></h3></div></h3>
 
-<img align="left" src="images/presentation-fr.png" height="215" alt="La barre d'enregistrement, avec le pinceau ouvert. Image : l'application">
+<img align="left" src="images/presentation-fr.png" height="240" alt="La barre d'enregistrement, avec le pinceau ouvert. Image : l'application">
 
 Super Screen Recorder enregistre l'écran d'un PC Windows, en captures ou en vidéos&nbsp;: écran entier, rectangle ou forme
 dessinée à la souris, de 480p à 8K, avec le son du PC, le micro et la webcam au choix (le son du PC et le micro sont coupés à chaque ouverture, la webcam au premier lancement).
@@ -169,7 +169,7 @@ L'application contient Electron (licence MIT) et FFmpeg, version «&nbsp;essenti
 
 <h3><div><h3><div><h3>Overview</h3></div></h3></div></h3>
 
-<img align="left" src="images/presentation-en.png" height="215" alt="The recording bar, with the brush open. Image: the app">
+<img align="left" src="images/presentation-en.png" height="240" alt="The recording bar, with the brush open. Image: the app">
 
 Super Screen Recorder captures the screen of a Windows PC, as screenshots or videos: full screen, rectangle or a shape
 drawn with the mouse, from 480p to 8K, with optional PC sound, microphone and webcam (PC sound and microphone are off every time the app opens, the webcam on first launch). While a video
@@ -300,7 +300,7 @@ The application includes Electron (MIT licence) and FFmpeg, the “essentials”
 
 <h3><div><h3><div><h3>简介</h3></div></h3></div></h3>
 
-<img align="left" src="images/presentation-zh.png" height="190" alt="录制工具栏，画笔已展开。图片：应用本身">
+<img align="left" src="images/presentation-zh.png" height="170" alt="录制工具栏，画笔已展开。图片：应用本身">
 
 Super Screen Recorder 用于在 Windows 电脑上截图和录屏：全屏、矩形或用鼠标画出的任意形状，画质从 480p 到 8K，可选录制电脑声音、麦克风和摄像头（每次打开时电脑声音和麦克风都是关闭的，摄像头在首次启动时关闭）。录制视频时窗口会自动隐藏，由一个**不会出现在视频里的小工具栏**控制一切。
 
