@@ -18,7 +18,7 @@ Windows 10 (version 2004 ou plus récente) ou Windows 11, 64 bits · gratuit
 
 À télécharger : installateur **134 Mo**, zip **187 Mo** · une fois installée : **438 Mo** (environ 1 Go libre pendant l'installation)
 
-⚠️ Sur un vrai PC Windows : les captures d’écran fonctionnent ; la barre d’enregistrement vidéo vient d’être corrigée, pas encore revérifiée.
+Essayé sur un vrai PC Windows : les captures d’écran et l’enregistrement vidéo fonctionnent.
 
 ![Démonstration : choisir la zone, filmer, dessiner, enregistrer](images/demo.gif)
 
