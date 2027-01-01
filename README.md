@@ -1,7 +1,7 @@
 <div align="center">
 
-<picture><source media="(max-width: 600px)" srcset="images/titre/vide.svg"><img src="images/titre/gauche.svg" align="left" alt="Icône de Super Screen Recorder"></picture>
-<picture><source media="(max-width: 600px)" srcset="images/titre/vide.svg"><img src="images/titre/droite.svg" align="right" alt="Icône de Super Screen Recorder"></picture>
+<picture><source media="(max-width: 1180px)" srcset="images/titre/vide.svg"><img src="images/titre/gauche.svg" align="left" alt="Icône de Super Screen Recorder"></picture>
+<picture><source media="(max-width: 1180px)" srcset="images/titre/vide.svg"><img src="images/titre/droite.svg" align="right" alt="Icône de Super Screen Recorder"></picture>
 
 <h1><div><h3><div><h3><div><h3>Super Screen <br>Recorder</h3></div></h3></div></h3></div></h1>
 
@@ -22,10 +22,6 @@ The real application, filmed outside Windows on a made-up desktop.<br>
 
 <div align="center">
 
-<a href="https://super-screen-recorder.pages.dev"><img src="images/boutons/site-fr.svg" height="73" alt="Voir le site"></a>
-
-<sub>Mot de passe du site : <code>superscreenrecorder_visiteur</code></sub>
-
 <a href="https://github.com/raphaelPythonCpp/Super-Screen-Recorder/releases/download/v1.0.0/SuperScreenRecorder-Installateur.exe"><img src="images/boutons/installateur-fr.svg" height="73" alt="Télécharger l'installateur (134 Mo)"></a>
 <a href="https://github.com/raphaelPythonCpp/Super-Screen-Recorder/releases/download/v1.0.0/SuperScreenRecorder-1.0.0-Windows.zip"><img src="images/boutons/zip-fr.svg" height="73" alt="Télécharger la version sans installation (zip, 187 Mo)"></a>
 
@@ -37,16 +33,16 @@ The real application, filmed outside Windows on a made-up desktop.<br>
 
 <h3><div><h3><div><h3>Présentation</h3></div></h3></div></h3>
 
-<img align="left" src="images/presentation-fr.png" height="290" alt="La barre d'enregistrement, avec le pinceau ouvert. Image : l'application">
+<img align="left" src="images/presentation-fr.png" height="215" alt="La barre d'enregistrement, avec le pinceau ouvert. Image : l'application">
 
-Super Screen Recorder enregistre l'écran d'un PC Windows, en captures ou en vidéos : écran entier, rectangle ou forme
-dessinée à la souris, de 480p à 8K, avec le son du PC, le micro et la webcam au choix (aucun n'est activé au départ).
+Super Screen Recorder enregistre l'écran d'un PC Windows, en captures ou en vidéos&nbsp;: écran entier, rectangle ou forme
+dessinée à la souris, de 480p à 8K, avec le son du PC, le micro et la webcam au choix (le son du PC et le micro sont coupés à chaque ouverture, la webcam au premier lancement).
 Pendant une vidéo, la fenêtre se cache et une petite **barre, absente de la vidéo**, commande tout.
 
 - Windows 10 (version 2004 ou plus récente) ou Windows 11, 64 bits.
-- À télécharger : installateur **134 Mo**, zip **187 Mo**. Une fois installée : **438 Mo** (environ 1 Go libre pendant
+- À télécharger&nbsp;: installateur **134 Mo**, zip **187 Mo**. Une fois installée&nbsp;: **438 Mo** (environ 1 Go libre pendant
   l'installation).
-- Essayé sur un vrai PC Windows : les captures d'écran et l'enregistrement vidéo fonctionnent.
+- Essayé sur un vrai PC Windows&nbsp;: les captures d'écran et l'enregistrement vidéo fonctionnent.
 
 <br clear="all">
 
@@ -68,9 +64,9 @@ Pendant une vidéo, la fenêtre se cache et une petite **barre, absente de la vi
 1. Cliquez sur **Installateur**, en haut. Si le navigateur retient le fichier, choisissez de le
    **conserver**.
 2. Ouvrez le fichier **SuperScreenRecorder-Installateur.exe**, dans le dossier **Téléchargements**.
-3. Si Windows affiche « Windows a protégé votre ordinateur » : cliquez sur **Informations complémentaires**, puis sur
+3. Si Windows affiche «&nbsp;Windows a protégé votre ordinateur&nbsp;»&nbsp;: cliquez sur **Informations complémentaires**, puis sur
    **Exécuter quand même** (le programme n'est pas signé).
-4. Choisissez la langue et cliquez sur **OK**, puis sur **Installer** ; attendez la fin et cliquez sur **Fermer** :
+4. Choisissez la langue et cliquez sur **OK**, puis sur **Installer**&nbsp;; attendez la fin et cliquez sur **Fermer**&nbsp;:
    l'application s'ouvre.
 
 Les fois suivantes, ouvrez-la avec le raccourci **Super Screen Recorder**, sur le Bureau ou dans le menu Démarrer.
@@ -82,18 +78,18 @@ Aucun mot de passe administrateur n'est demandé.
 2. Dans **Téléchargements**, faites un clic droit sur le fichier zip, puis **Extraire tout**, puis **Extraire**. Ne
    lancez pas le programme depuis l'intérieur du zip.
 3. Ouvrez le dossier **SuperScreenRecorder-Windows** obtenu et double-cliquez sur **Super Screen Recorder.exe**.
-4. Si Windows avertit : **Informations complémentaires**, puis **Exécuter quand même**.
+4. Si Windows avertit&nbsp;: **Informations complémentaires**, puis **Exécuter quand même**.
 
-Le programme a besoin de tout le dossier : ne copiez pas le `.exe` tout seul.
+Le programme a besoin de tout le dossier&nbsp;: ne copiez pas le `.exe` tout seul.
 
-> Certains PC sous Windows 11, avec le « Contrôle intelligent des applications » activé, refusent tout programme non
+> Certains PC sous Windows 11, avec le «&nbsp;Contrôle intelligent des applications&nbsp;» activé, refusent tout programme non
 > signé sans proposer de passer outre.
 
 ### Désinstaller
 
-- **Version installée** : Paramètres › Applications › Applications installées (Windows 10 : Applications et
+- **Version installée**&nbsp;: Paramètres › Applications › Applications installées (Windows 10&nbsp;: Applications et
   fonctionnalités) › Super Screen Recorder › Désinstaller.
-- **Version zip** : supprimez le dossier.
+- **Version zip**&nbsp;: supprimez le dossier.
 
 Vos captures et vidéos enregistrées sont conservées.
 
@@ -108,7 +104,7 @@ On arrête en cliquant sur le temps. La barre ne se déplace que par ses points.
 <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="images/tableaux/barre-fr-etroit-sombre.svg">
 <source media="(max-width: 600px)" srcset="images/tableaux/barre-fr-etroit.svg">
 <source media="(prefers-color-scheme: dark)" srcset="images/tableaux/barre-fr-sombre.svg">
-<img src="images/tableaux/barre-fr.svg" alt="Bouton | Ce qu&#x27;il fait. Temps : arrête la vidéo et l&#x27;enregistre. Pause : met en pause, puis reprend. Micro : active ou coupe le micro. Son du PC : active ou coupe le son de l&#x27;ordinateur. Webcam : affiche ou cache la webcam. Pinceau : dessine sur l&#x27;écran ; gomme : avec Ctrl, le trait entier. Photo : prend une capture pendant la vidéo. Recommencer : reprend la vidéo depuis le début. Pivoter : passe de l&#x27;horizontale à la verticale. Masquer : cache la barre ; Ctrl+Maj+F9 la rappelle. Points : on les tire pour déplacer la barre.">
+<img src="images/tableaux/barre-fr.svg" alt="Bouton | Ce qu&#x27;il fait. Temps : arrête la vidéo et l&#x27;enregistre. Pause : met en pause, puis reprend. Micro : active ou coupe le micro. Son du PC : active ou coupe le son de l&#x27;ordinateur. Webcam : affiche ou cache la webcam. Pinceau : dessine sur l&#x27;écran ; sa gomme efface le trait entier avec Ctrl. Photo : prend une capture pendant la vidéo. Recommencer : supprime la vidéo en cours et recommence (après confirmation). Pivoter : passe de l&#x27;horizontale à la verticale, et inversement. Masquer : cache la barre ; Ctrl+Maj+F9 la rappelle. Points : on les tire pour déplacer la barre.">
 </picture>
 </div>
 
@@ -118,11 +114,12 @@ On arrête en cliquant sur le temps. La barre ne se déplace que par ses points.
 
 - Captures et vidéos de l'écran entier, d'un rectangle ou d'une forme libre, de 480p à 8K.
 - Son du PC et micro au choix.
-- Webcam incrustée : taille, position, forme ; pendant la vidéo, on la déplace et on l'agrandit à la souris.
+- Webcam incrustée&nbsp;: taille, position, forme&nbsp;; pendant la vidéo, on la déplace et on l'agrandit à la souris.
 - Vitesse des vidéos réglable avant l'enregistrement, voix naturelle.
 - Pinceau pour annoter, gomme, couleurs (cinq pastilles et un cercle chromatique) et épaisseur.
-- Interface en français, anglais (UK) ou chinois simplifié (à la première ouverture : la langue de Windows), choisie
-  aussi au début de l'installation ; thème Auto, Clair ou Sombre.
+- Interface en français, anglais (UK) ou chinois simplifié, choisie au début de l'installation et modifiable dans
+  l'application (avec le zip, à la première ouverture&nbsp;: la langue de Windows, sinon l'anglais)&nbsp;; thème Auto, Clair ou
+  Sombre.
 
 ---
 
@@ -141,17 +138,17 @@ On arrête en cliquant sur le temps. La barre ne se déplace que par ses points.
 
 <h3><div><h3><div><h3>Licences</h3></div></h3></div></h3>
 
-L'application contient Electron (licence MIT) et FFmpeg, version « essentials » de
+L'application contient Electron (licence MIT) et FFmpeg, version «&nbsp;essentials&nbsp;» de
 [gyan.dev](https://www.gyan.dev/ffmpeg/builds/) (licence GNU GPL v3, programme séparé appelé par l'application).
 
 ---
 
 <h3><div><h3><div><h3>Vibe Codage</h3></div></h3></div></h3>
 
-- **Modèle et période** : vibe codé par Raphaël Garivier en utilisant Claude Sonnet 5.6 (High et xHigh) de décembre
+- **Modèle et période**&nbsp;: vibe codé par Raphaël Garivier en utilisant Claude Sonnet 5.6 (High et xHigh) de décembre
   2026 à janvier 2027.
-- **Ce qui a été vibe codé** : tout le code (application, installateur, tests), l'icône, les images et ce README.
-- **Ce que Raphaël a fait lui-même** : seulement l'idée, la demande de départ, les choix de design et les demandes de
+- **Ce qui a été vibe codé**&nbsp;: tout le code (application, installateur, tests), l'icône, les images et ce README.
+- **Ce que Raphaël a fait lui-même**&nbsp;: seulement l'idée, la demande de départ, les choix de design et les demandes de
   modification.
 
 </details>
@@ -160,10 +157,6 @@ L'application contient Electron (licence MIT) et FFmpeg, version « essentials �
 <summary><b>English</b></summary>
 
 <div align="center">
-
-<a href="https://super-screen-recorder.pages.dev"><img src="images/boutons/site-en.svg" height="73" alt="View the website"></a>
-
-<sub>Website password: <code>superscreenrecorder_visiteur</code></sub>
 
 <a href="https://github.com/raphaelPythonCpp/Super-Screen-Recorder/releases/download/v1.0.0/SuperScreenRecorder-Installateur.exe"><img src="images/boutons/installateur-en.svg" height="73" alt="Download the installer (134 MB)"></a>
 <a href="https://github.com/raphaelPythonCpp/Super-Screen-Recorder/releases/download/v1.0.0/SuperScreenRecorder-1.0.0-Windows.zip"><img src="images/boutons/zip-en.svg" height="73" alt="Download the no-install version (zip, 187 MB)"></a>
@@ -176,11 +169,11 @@ L'application contient Electron (licence MIT) et FFmpeg, version « essentials �
 
 <h3><div><h3><div><h3>Overview</h3></div></h3></div></h3>
 
-<img align="left" src="images/presentation-en.png" height="290" alt="The recording bar, with the brush open. Image: the app">
+<img align="left" src="images/presentation-en.png" height="215" alt="The recording bar, with the brush open. Image: the app">
 
 Super Screen Recorder captures the screen of a Windows PC, as screenshots or videos: full screen, rectangle or a shape
-drawn with the mouse, from 480p to 8K, with optional PC sound, microphone and webcam (all off by default). While a video
-is recording, the window hides and a small **bar, absent from the video**, controls everything.
+drawn with the mouse, from 480p to 8K, with optional PC sound, microphone and webcam (PC sound and microphone are off every time the app opens, the webcam on first launch). While a video
+is recording, the window hides and a small **bar that does not appear in the video** controls everything.
 
 - Windows 10 (version 2004 or later) or Windows 11, 64-bit.
 - Download: installer **134 MB**, zip **187 MB**. Once installed: **438 MB** (about 1 GB of free space during
@@ -207,13 +200,13 @@ is recording, the window hides and a small **bar, absent from the video**, contr
 1. Click **Installer**, at the top. If the browser holds the file back, choose to **keep** it.
 2. Open **SuperScreenRecorder-Installateur.exe**, in the **Downloads** folder.
 3. If Windows shows “Windows protected your PC”: click **More info**, then **Run anyway** (the program is not signed).
-4. Choose the language and click **OK**, then **Install**; wait for it to finish and click **Close**: the application
+4. Choose the language and click **OK**, then **Install**; wait for it to finish and click **Finish**: the application
    opens.
 
 After that, open it with the **Super Screen Recorder** shortcut, on the Desktop or in the Start menu. No administrator
 password is asked for.
 
-### Without installing
+### No install
 
 1. Click **No install**, at the top.
 2. In **Downloads**, right-click the zip file, then **Extract All**, then **Extract**. Do not run the program from inside
@@ -244,7 +237,7 @@ You stop by clicking the time. The bar only moves when dragged by its dots.
 <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="images/tableaux/barre-en-etroit-sombre.svg">
 <source media="(max-width: 600px)" srcset="images/tableaux/barre-en-etroit.svg">
 <source media="(prefers-color-scheme: dark)" srcset="images/tableaux/barre-en-sombre.svg">
-<img src="images/tableaux/barre-en.svg" alt="Button | What it does. Time : stops the video and saves it. Pause : pauses, then resumes. Microphone : turns the microphone on or off. PC sound : turns the computer&#x27;s sound on or off. Webcam : shows or hides the webcam. Brush : draws on the screen; eraser: with Ctrl, the whole stroke. Photo : takes a screenshot during the video. Restart : starts the video again from the beginning. Rotate : switches between horizontal and vertical. Hide : hides the bar; Ctrl+Shift+F9 brings it back. Dots : drag them to move the bar.">
+<img src="images/tableaux/barre-en.svg" alt="Button | What it does. Time : stops the video and saves it. Pause : pauses, then resumes. Microphone : turns the microphone on or off. PC sound : turns the computer&#x27;s sound on or off. Webcam : shows or hides the webcam. Brush : draws on the screen; its eraser removes the whole stroke with Ctrl. Photo : takes a screenshot during the video. Restart : deletes the current video and starts again (after confirmation). Rotate : switches between horizontal and vertical. Hide : hides the bar; Ctrl+Shift+F9 brings it back. Dots : drag them to move the bar.">
 </picture>
 </div>
 
@@ -257,8 +250,8 @@ You stop by clicking the time. The bar only moves when dragged by its dots.
 - Webcam overlay: size, position, shape; during the video, move and resize it with the mouse.
 - Video speed set before recording, with a natural-sounding voice.
 - Brush for annotating, eraser, colours (five swatches and a colour wheel) and thickness.
-- Interface in French, English (UK) or Simplified Chinese (on first launch: the Windows language), also chosen when the
-  installation starts; Auto, Light or Dark theme.
+- Interface in French, English (UK) or Simplified Chinese, chosen when the installation starts and changeable in the
+  application (with the zip, on first launch: the Windows language, or else English); Auto, Light or Dark theme.
 
 ---
 
@@ -296,10 +289,6 @@ The application includes Electron (MIT licence) and FFmpeg, the “essentials”
 
 <div align="center">
 
-<a href="https://super-screen-recorder.pages.dev"><img src="images/boutons/site-zh.svg" height="73" alt="访问网站"></a>
-
-<sub>网站密码： <code>superscreenrecorder_visiteur</code></sub>
-
 <a href="https://github.com/raphaelPythonCpp/Super-Screen-Recorder/releases/download/v1.0.0/SuperScreenRecorder-Installateur.exe"><img src="images/boutons/installateur-zh.svg" height="73" alt="下载安装程序（134 MB）"></a>
 <a href="https://github.com/raphaelPythonCpp/Super-Screen-Recorder/releases/download/v1.0.0/SuperScreenRecorder-1.0.0-Windows.zip"><img src="images/boutons/zip-zh.svg" height="73" alt="下载免安装版（zip，187 MB）"></a>
 
@@ -311,10 +300,9 @@ The application includes Electron (MIT licence) and FFmpeg, the “essentials”
 
 <h3><div><h3><div><h3>简介</h3></div></h3></div></h3>
 
-<img align="left" src="images/presentation-zh.png" height="290" alt="录制工具条，画笔已展开。图片：应用本身">
+<img align="left" src="images/presentation-zh.png" height="190" alt="录制工具栏，画笔已展开。图片：应用本身">
 
-Super Screen Recorder 用于在 Windows 电脑上截图和录屏：全屏、矩形或用鼠标画出的任意形状，画质从 480p 到 8K，可选录制电脑声音、
-麦克风和摄像头（默认全部关闭）。录制视频时窗口会自动隐藏，由一个**不会出现在视频里的小工具条**控制一切。
+Super Screen Recorder 用于在 Windows 电脑上截图和录屏：全屏、矩形或用鼠标画出的任意形状，画质从 480p 到 8K，可选录制电脑声音、麦克风和摄像头（每次打开时电脑声音和麦克风都是关闭的，摄像头在首次启动时关闭）。录制视频时窗口会自动隐藏，由一个**不会出现在视频里的小工具栏**控制一切。
 
 - Windows 10（2004 版或更高版本）或 Windows 11，64 位。
 - 下载大小：安装程序 **134 MB**，zip **187 MB**。安装后占用 **438 MB**（安装过程中需要约 1 GB 可用空间）。
@@ -340,7 +328,7 @@ Super Screen Recorder 用于在 Windows 电脑上截图和录屏：全屏、矩�
 1. 点击顶部的**安装程序**。如果浏览器拦下了文件，请选择**保留**。
 2. 打开**下载**文件夹中的 **SuperScreenRecorder-Installateur.exe**。
 3. 如果 Windows 显示“Windows 已保护你的电脑”：点击**更多信息**，再点击**仍要运行**（该程序没有数字签名）。
-4. 选择语言并点击 **OK**，然后点击**安装**；完成后点击**关闭**，应用随即打开。
+4. 选择语言并点击 **OK**，然后点击**安装**；安装结束后点击**完成**，应用随即打开。
 
 以后可以用桌面或开始菜单中的 **Super Screen Recorder** 快捷方式打开。不需要管理员密码。
 
@@ -364,16 +352,16 @@ Super Screen Recorder 用于在 Windows 电脑上截图和录屏：全屏、矩�
 
 ---
 
-<h3><div><h3><div><h3>录制时的工具条</h3></div></h3></div></h3>
+<h3><div><h3><div><h3>录制时的工具栏</h3></div></h3></div></h3>
 
-点击时间即可停止录制。只能拖动圆点来移动工具条。
+点击时间即可停止录制。只能拖动圆点来移动工具栏。
 
 <div align="center">
 <picture>
 <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="images/tableaux/barre-zh-etroit-sombre.svg">
 <source media="(max-width: 600px)" srcset="images/tableaux/barre-zh-etroit.svg">
 <source media="(prefers-color-scheme: dark)" srcset="images/tableaux/barre-zh-sombre.svg">
-<img src="images/tableaux/barre-zh.svg" alt="按钮 | 作用. 时间 : 停止录制并保存视频. 暂停 : 暂停，再按继续. 麦克风 : 打开或关闭麦克风. 电脑声音 : 打开或关闭电脑声音. 摄像头 : 显示或隐藏摄像头画面. 画笔 : 在屏幕上绘画；橡皮擦：按住 Ctrl 擦除整条线. 拍照 : 录制时截一张图. 重新录制 : 从头开始重新录制. 旋转 : 在横向和纵向之间切换. 隐藏 : 隐藏工具条；按 Ctrl+Shift+F9 重新显示. 圆点 : 拖动圆点可移动工具条.">
+<img src="images/tableaux/barre-zh.svg" alt="按钮 | 作用. 时间 : 停止录制并保存视频. 暂停 : 暂停，再按继续. 麦克风 : 打开或关闭麦克风. 电脑声音 : 打开或关闭电脑声音. 摄像头 : 显示或隐藏摄像头画面. 画笔 : 在屏幕上绘画；橡皮擦：按住 Ctrl 擦除整条线. 拍照 : 录制时截一张图. 重新录制 : 删除当前录像并重新开始（需确认）. 旋转 : 在横向和纵向之间切换. 隐藏 : 隐藏工具栏；按 Ctrl+Shift+F9 重新显示. 圆点 : 拖动圆点可移动工具栏.">
 </picture>
 </div>
 
@@ -386,7 +374,7 @@ Super Screen Recorder 用于在 Windows 电脑上截图和录屏：全屏、矩�
 - 摄像头画面叠加：可调大小、位置和形状；录制时可用鼠标移动和缩放。
 - 录制前可设置视频速度，人声保持自然。
 - 画笔批注、橡皮擦、颜色（五个色块和一个色轮）和粗细。
-- 界面支持法语、英语（英国）和简体中文（首次启动时使用 Windows 的语言），安装开始时也可选择；主题可选自动、浅色或深色。
+- 界面支持法语、英语（英国）和简体中文：安装开始时选择，之后可在应用中更改（zip 版首次启动时使用 Windows 的语言，其他语言则显示英语）；主题可选自动、浅色或深色。
 
 ---
 

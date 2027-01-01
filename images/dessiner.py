@@ -28,11 +28,11 @@ LEGENDES = {"fr": "Image : l'application", "en": "Image: the app", "zh": "图片
 
 # titre et précision de chaque bouton
 BOUTONS = {
-    "fr": {"site": ("Voir le site", "en ligne"), "installateur": ("Installateur", "Windows · 134 Mo"), "zip": ("Sans installation", "zip · 187 Mo")},
-    "en": {"site": ("View the website", "online"), "installateur": ("Installer", "Windows · 134 MB"), "zip": ("No install", "zip · 187 MB")},
-    "zh": {"site": ("访问网站", "在线"), "installateur": ("安装程序", "Windows · 134 MB"), "zip": ("免安装版", "zip · 187 MB")},
+    "fr": {"installateur": ("Installateur", "Windows · 134 Mo"), "zip": ("Sans installation", "zip · 187 Mo")},
+    "en": {"installateur": ("Installer", "Windows · 134 MB"), "zip": ("No install", "zip · 187 MB")},
+    "zh": {"installateur": ("安装程序", "Windows · 134 MB"), "zip": ("免安装版", "zip · 187 MB")},
 }
-COULEURS = {"site": "#d92b21", "installateur": "#0067c0", "zip": "#34343a"}  # couleur de l'écran de chaque bouton
+COULEURS = {"installateur": "#0067c0", "zip": "#34343a"}  # couleur de l'écran de chaque bouton
 
 DOSSIERS = ("app/", "tools/", "tests/", "images/", "ARCHITECTURE.md")
 
@@ -46,10 +46,10 @@ TABLEAUX = {
             ("Micro", "active ou coupe le micro"),
             ("Son du PC", "active ou coupe le son de l'ordinateur"),
             ("Webcam", "affiche ou cache la webcam"),
-            ("Pinceau", "dessine sur l'écran ; gomme : avec Ctrl, le trait entier"),
+            ("Pinceau", "dessine sur l'écran ; sa gomme efface le trait entier avec Ctrl"),
             ("Photo", "prend une capture pendant la vidéo"),
-            ("Recommencer", "reprend la vidéo depuis le début"),
-            ("Pivoter", "passe de l'horizontale à la verticale"),
+            ("Recommencer", "supprime la vidéo en cours et recommence (après confirmation)"),
+            ("Pivoter", "passe de l'horizontale à la verticale, et inversement"),
             ("Masquer", "cache la barre ; Ctrl+Maj+F9 la rappelle"),
             ("Points", "on les tire pour déplacer la barre"))),
         "depot": (("Dossier", "Contenu"), tuple(zip(DOSSIERS, (
@@ -68,9 +68,9 @@ TABLEAUX = {
             ("Microphone", "turns the microphone on or off"),
             ("PC sound", "turns the computer's sound on or off"),
             ("Webcam", "shows or hides the webcam"),
-            ("Brush", "draws on the screen; eraser: with Ctrl, the whole stroke"),
+            ("Brush", "draws on the screen; its eraser removes the whole stroke with Ctrl"),
             ("Photo", "takes a screenshot during the video"),
-            ("Restart", "starts the video again from the beginning"),
+            ("Restart", "deletes the current video and starts again (after confirmation)"),
             ("Rotate", "switches between horizontal and vertical"),
             ("Hide", "hides the bar; Ctrl+Shift+F9 brings it back"),
             ("Dots", "drag them to move the bar"))),
@@ -92,10 +92,10 @@ TABLEAUX = {
             ("摄像头", "显示或隐藏摄像头画面"),
             ("画笔", "在屏幕上绘画；橡皮擦：按住 Ctrl 擦除整条线"),
             ("拍照", "录制时截一张图"),
-            ("重新录制", "从头开始重新录制"),
+            ("重新录制", "删除当前录像并重新开始（需确认）"),
             ("旋转", "在横向和纵向之间切换"),
-            ("隐藏", "隐藏工具条；按 Ctrl+Shift+F9 重新显示"),
-            ("圆点", "拖动圆点可移动工具条"))),
+            ("隐藏", "隐藏工具栏；按 Ctrl+Shift+F9 重新显示"),
+            ("圆点", "拖动圆点可移动工具栏"))),
         "depot": (("文件夹", "内容"), tuple(zip(DOSSIERS, (
             "应用程序（Electron）",
             "安装程序和 zip 的构建脚本、图标",
@@ -286,11 +286,8 @@ def cartes(d, entete, lignes, encre, alt):
     return d.svg(360, y - 3, alt)
 
 
-def figure(nom, cx, cy):
-    """Le globe pour le site, la flèche de téléchargement pour les deux fichiers."""
-    if nom == "site":
-        return (f'<g fill="none" stroke="#fff" stroke-width="2.5"><circle cx="{cx}" cy="{cy}" r="13"/>'
-                f'<ellipse cx="{cx}" cy="{cy}" rx="6" ry="13"/><path d="M{cx - 13} {cy}h26"/></g>')
+def figure(cx, cy):
+    """La flèche de téléchargement des deux fichiers."""
     return (f'<path d="M{cx} {cy - 13}v18M{cx - 9} {cy - 4}l9 9 9-9M{cx - 11} {cy + 13}h22" fill="none" stroke="#fff" '
             'stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>')
 
@@ -307,7 +304,7 @@ def boutons():
             d.rect(5, 5, largeur - 10, 51, 6, COULEURS[nom])
             d.corps.append(f'<circle cx="{milieu}" cy="61" r="2.2" fill="#d92b21"/><path d="M{milieu - 8} 66h16l3 5h-22z" fill="#6b6b73"/>')
             d.rect(milieu - 28, 70, 56, 3, 1.5, "#6b6b73")
-            d.corps.append(figure(nom, 35, 30))
+            d.corps.append(figure(35, 30))
             d.texte(titre_, 62, 27, 18, "#fff", gras=True)
             d.texte(precision, 62, 46, 12.5, "#fff")
             (ICI / "boutons" / f"{nom}-{langue}.svg").write_text(d.svg(largeur, 73, f"{titre_}, {precision}"), encoding="utf-8")
