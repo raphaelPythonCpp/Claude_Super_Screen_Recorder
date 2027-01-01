@@ -67,6 +67,14 @@ function setup(prepare) {
     saveDialogs: [],
     quitAnswers: [],
     messages: [],
+    boxAnswers: [], // réponses successives des boîtes asynchrones (bouton choisi, 0 par défaut)
+    boxes: [], // { parent, options, during } des boîtes asynchrones
+    onBox: null, // appelée pendant qu'une boîte asynchrone est « ouverte »
+    thumbnail: null, // async ({ width, height }) : image de l'« écran » (sinon une image unie)
+    shortcuts: new Map(), // raccourcis globaux inscrits : accélérateur -> fonction
+    shortcutTaken: false, // true : le système refuse le raccourci
+    protected: new Map(), // id de fenêtre -> dernier setContentProtection
+    onTop: new Map(), // id de fenêtre -> dernier setAlwaysOnTop : [oui ou non, niveau]
     shown: [],
     mouseIgnored: [],
   };
@@ -76,13 +84,14 @@ function setup(prepare) {
     desktopCapturer: {
       getSources: async ({ thumbnailSize }) => {
         fake.thumbnailSizes.push(thumbnailSize);
+        const shot = fake.thumbnail ? await fake.thumbnail(thumbnailSize) : null;
         return fake.sources.map((s, i) => {
           const fit = Math.min(thumbnailSize.width / s.width, thumbnailSize.height / s.height);
           return {
             id: `screen:${i}:0`,
             name: `Screen ${i + 1}`,
             display_id: s.display_id,
-            thumbnail: image(Math.round(s.width * fit), Math.round(s.height * fit)),
+            thumbnail: shot ?? image(Math.round(s.width * fit), Math.round(s.height * fit)),
           };
         });
       },
@@ -94,9 +103,26 @@ function setup(prepare) {
         return { canceled: answer === null, filePath: answer ?? '' };
       },
       showMessageBoxSync: (_window, options) => { fake.messages.push(options); return fake.quitAnswers.shift() ?? 0; },
-      showMessageBox: async (_window, options) => { fake.messages.push(options); return { response: 0 }; },
+      showMessageBox: async (first, second) => {
+        // avec ou sans fenêtre parente
+        const [parent, options] = second ? [first, second] : [null, first];
+        fake.messages.push(options);
+        const box = { parent, options, during: fake.onBox ? await fake.onBox(options) : undefined };
+        fake.boxes.push(box);
+        return { response: fake.boxAnswers.shift() ?? 0 };
+      },
     },
     shell: { showItemInFolder: (file) => fake.shown.push(file) },
+    // sans écran, aucun raccourci global réel : le test l'appuie en appelant la fonction inscrite
+    globalShortcut: {
+      register: (accelerator, callback) => {
+        if (fake.shortcutTaken) return false;
+        fake.shortcuts.set(accelerator, callback);
+        return true;
+      },
+      unregister: (accelerator) => { fake.shortcuts.delete(accelerator); },
+      unregisterAll: () => fake.shortcuts.clear(),
+    },
   };
 
   let screenProxy = null;
@@ -130,6 +156,20 @@ function setup(prepare) {
   BrowserWindow.prototype.setIgnoreMouseEvents = function spy(value, options) {
     fake.mouseIgnored.push(value);
     return ignore.call(this, value, options);
+  };
+
+  // sous Linux la protection est sans effet et illisible : on retient ce qui a été demandé
+  const protect = BrowserWindow.prototype.setContentProtection;
+  BrowserWindow.prototype.setContentProtection = function spy(value) {
+    fake.protected.set(this.id, value);
+    return protect.call(this, value);
+  };
+
+  // sans écran, isAlwaysOnTop() répond toujours faux
+  const onTop = BrowserWindow.prototype.setAlwaysOnTop;
+  BrowserWindow.prototype.setAlwaysOnTop = function spy(...args) {
+    fake.onTop.set(this.id, args.slice(0, 2));
+    return onTop.apply(this, args);
   };
 
   // Le gestionnaire de getDisplayMedia est observé ; la « capture d'écran » accordée est remplacée

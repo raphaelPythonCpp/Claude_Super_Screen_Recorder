@@ -1,0 +1,18 @@
+/* Vignette filmée dans une fenêtre transparente : l'image seule, aucun bouton ni contour. */
+html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; }
+body { cursor: move; user-select: none; touch-action: none; }
+[hidden] { display: none !important; }
+
+video, #failed { display: block; width: 100%; height: 100%; pointer-events: none; }
+video { object-fit: cover; }
+.mirror video { transform: scaleX(-1); }
+.circle video, .circle #failed { border-radius: 50%; }
+
+/* webcam indisponible : sinon la fenêtre serait invisible mais retiendrait les clics */
+#failed { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  background: #202020cc; }
+#failed svg { width: 35%; height: 35%; fill: none; stroke: #fff; stroke-width: 1.6; stroke-linecap: round;
+  stroke-linejoin: round; }
+
+/* tirer le coin (invisible) pour agrandir ou réduire ; couvre aussi le bord d'un rond */
+#corner { position: absolute; right: 0; bottom: 0; width: 25%; height: 25%; cursor: nwse-resize; }

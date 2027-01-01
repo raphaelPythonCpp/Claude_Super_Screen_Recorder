@@ -6,20 +6,24 @@ const path = require('node:path');
 const electron = require('electron');
 const exporter = require('./src/main/export.js');
 const { createStore } = require('./src/main/recordings.js');
+const { fitBubble } = require('./src/main/fit.js');
 
 // electron.screen, .session et .desktopCapturer ne sont lus qu'une fois l'application prête.
-const { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, shell } = electron;
+const { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeTheme, shell } = electron;
 
 const TITLE = 'Super Screen Recorder';
 const MAX_PNG = 512 * 1024 * 1024;
 const MAX_POINTS = 200000;
 const DEFAULT_BRUSH = { color: '#ff3b30', width: 5, mode: 'pass' };
 const THEMES = ['system', 'light', 'dark'];
+const COMMANDS = ['stop', 'pause', 'mic', 'system', 'cam', 'restart', 'photo'];
+const SHOW_BAR = 'Control+Shift+F9';
+const EDGE = 80; // px : à moins de cette distance d'un bord, la barre s'oriente comme lui
 // Fond des fenêtres avant l'affichage de la page, [clair, sombre] : pas d'éclair blanc en sombre.
 const BACKGROUNDS = {
   main: ['#f3f3f3', '#202020'],
   editor: ['#f3f3f3', '#202020'],
-  toolbar: ['#f9f9f9', '#2c2c2c'],
+  bar: ['#f9f9f9', '#2c2c2c'],
 };
 const VEIL = { // fenêtre transparente sans cadre couvrant un écran
   frame: false, transparent: true, backgroundColor: '#00000000', resizable: false, movable: false,
@@ -33,7 +37,8 @@ const savedPaths = new Set(); // seuls fichiers que showInFolder accepte
 let store = null;
 let mainWindow = null;
 let selection = null; // { resolve, windows, restoreMain }
-let draw = null; // { region, brush, overlay, toolbar }
+let draw = null; // { region, brush, overlay }
+let recording = null; // barre d'enregistrement : { region, state, orientation, bar, cam, ... }
 let pendingCapture = null; // { owner, source, systemAudio }
 
 // ---------- fenêtres ----------
@@ -118,7 +123,8 @@ let lastCrash = 0;
 async function recoverMain(win) {
   if (!alive(win)) return;
   closeSelection(null);
-  closeDraw();
+  closeBar();
+  showMain();
   pendingCapture = null;
   const again = Date.now() - lastCrash < 10000; // pas de rechargement en boucle
   lastCrash = Date.now();
@@ -154,7 +160,7 @@ async function offerOrphan(win, session) {
 // Arrête tout et supprime les temporaires (fermeture de la fenêtre principale ou de l'application).
 function release() {
   closeSelection(null);
-  closeDraw();
+  closeBar();
   pendingCapture = null;
   for (const running of exportsRunning.values()) {
     running.controller.abort();
@@ -359,62 +365,33 @@ async function showDrawOverlay(region) {
   overlay.win.setAlwaysOnTop(true, 'screen-saver');
   overlay.win.setIgnoreMouseEvents(true, { forward: true });
 
-  const area = display.workArea;
-  const width = Math.min(680, area.width); // sur une ligne ; en dessous de 620, toolbar.css resserre
-  const toolbar = createWindow('toolbar', {
-    parent: overlay.win, // reste au-dessus du calque
-    x: Math.round(area.x + (area.width - width) / 2),
-    y: area.y + 8,
-    width,
-    height: 48,
-    useContentSize: true,
-    frame: false,
-    resizable: false,
-    minimizable: false,
-    maximizable: false,
-    fullscreenable: false,
-    skipTaskbar: true,
-    alwaysOnTop: true,
-  }, 'draw/toolbar.html');
-  current.toolbar = toolbar.win;
-  toolbar.win.setContentProtection(true); // non filmée
-  toolbar.win.setAlwaysOnTop(true, 'screen-saver');
-
-  // différé : détruire une fenêtre pendant l'événement de fermeture de sa mère fait planter Electron
-  const lost = () => setImmediate(() => { if (draw === current) dropDraw(); });
-  for (const win of [overlay.win, toolbar.win]) {
-    win.on('closed', lost);
-    win.webContents.on('render-process-gone', lost);
-  }
+  // différé : détruire une fenêtre pendant son événement de fermeture fait planter Electron
+  const lost = () => setImmediate(() => {
+    if (draw !== current) return;
+    closeDraw();
+    sendToBar('drawLost'); // la barre replie le pinceau
+  });
+  overlay.win.on('closed', lost);
+  overlay.win.webContents.on('render-process-gone', lost);
   try {
-    await Promise.all([overlay.loaded, toolbar.loaded]);
+    await overlay.loaded;
   } catch (error) {
     if (draw !== current) return; // désactivé avant la fin du chargement
     closeDraw();
     throw new Error(`Pinceau indisponible : ${error.message}`);
   }
   if (draw !== current) return;
-  overlay.win.setBounds(display.bounds);
-  // comme le calque : Windows se trompe parfois de taille entre des écrans d'échelles différentes
-  toolbar.win.setContentBounds({ x: Math.round(area.x + (area.width - width) / 2), y: area.y + 8, width, height: 48 });
+  overlay.win.setBounds(display.bounds); // Windows se trompe parfois entre des écrans d'échelles différentes
   overlay.win.showInactive();
-  toolbar.win.showInactive();
-  toolbar.win.moveTop();
   overlay.win.webContents.send('brush', current.brush);
+  raise(); // la vignette et la barre restent au-dessus
 }
 
 function closeDraw() {
   const current = draw;
   if (!current) return;
   draw = null;
-  for (const win of [current.toolbar, current.overlay]) if (alive(win)) win.destroy();
-}
-
-// Fermeture que la fenêtre principale n'a pas demandée : elle relève son bouton « Pinceau ».
-function dropDraw() {
-  if (!draw) return;
-  closeDraw();
-  if (alive(mainWindow)) mainWindow.webContents.send('drawClosed');
+  if (alive(current.overlay)) current.overlay.destroy();
 }
 
 function setBrush(brush) {
@@ -427,12 +404,386 @@ function setBrush(brush) {
   if (!alive(draw.overlay)) return;
   draw.overlay.setIgnoreMouseEvents(brush.mode === 'pass', { forward: true });
   draw.overlay.webContents.send('brush', draw.brush);
-  if (alive(draw.toolbar)) draw.toolbar.moveTop();
+  raise();
 }
 
 function drawCommand(command) {
   if (command !== 'undo' && command !== 'clear') throw new Error('Commande inconnue');
   if (draw && alive(draw.overlay)) draw.overlay.webContents.send('drawCommand', command);
+}
+
+// ---------- barre d'enregistrement et vignette de la webcam ----------
+
+// De bas en haut : calque du pinceau, vignette, barre.
+function raise() {
+  if (!recording) return;
+  // moveTop réaffiche une fenêtre masquée sous Windows : seulement les visibles
+  for (const win of [recording.cam, recording.bar]) if (alive(win) && win.isVisible()) win.moveTop();
+}
+
+const finite = (value) => {
+  if (typeof value !== 'number' || !Number.isFinite(value)) throw new Error('Valeur invalide');
+  return value;
+};
+const between = (value, min, max) => Math.min(max, Math.max(min, value));
+
+function cleanState(state) {
+  if (!state || typeof state !== 'object') throw new Error('État invalide');
+  return {
+    elapsed: Math.max(0, finite(state.elapsed)),
+    paused: state.paused === true,
+    busy: state.busy === true,
+    mic: state.mic === true,
+    system: state.system === true,
+    cam: state.cam === true,
+    notice: typeof state.notice === 'string' ? state.notice.slice(0, 300) : '',
+  };
+}
+
+const barState = () => ({ ...recording.state, canHide: recording.canHide });
+
+function sendToBar(channel, value) {
+  if (recording && alive(recording.bar)) recording.bar.webContents.send(channel, value);
+}
+
+function showMain() {
+  if (!alive(mainWindow)) return;
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+}
+
+function setHidden(hidden) {
+  if (!recording || !alive(recording.bar)) return;
+  recording.hidden = hidden;
+  if (hidden) recording.bar.hide();
+  else if (recording.sized) {
+    recording.bar.showInactive();
+    raise();
+  }
+}
+
+// La barre est la seule fenêtre visible : si elle disparaît, la fenêtre principale revient (Pause, Arrêter).
+function barLost(current) {
+  setImmediate(() => {
+    if (recording !== current) return;
+    closeBar();
+    showMain();
+    if (alive(mainWindow)) mainWindow.webContents.send('barCommand', 'barLost');
+  });
+}
+
+async function barOpen({ region, state, cam } = {}) {
+  const clean = cleanRegion(region);
+  const display = findDisplay(clean.displayId);
+  // « Recommencer » : la barre reste à sa place, les dessins sont effacés
+  if (recording && alive(recording.bar) && recording.region.displayId === clean.displayId) {
+    recording.region = clean;
+    recording.state = cleanState(state);
+    sendToBar('barState', barState());
+    if (draw && alive(draw.overlay)) draw.overlay.webContents.send('drawCommand', 'clear');
+    camShow(cam);
+    if (alive(mainWindow)) mainWindow.hide();
+    return;
+  }
+  closeBar();
+  const current = { region: clean, state: cleanState(state), orientation: 'h', flip: false, hidden: false, sized: false };
+  recording = current;
+  const area = display.workArea;
+  const info = createWindow('bar', {
+    x: Math.round(area.x + (area.width - 520) / 2),
+    y: area.y + 8,
+    width: 520,
+    height: 48,
+    useContentSize: true,
+    frame: false,
+    resizable: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    skipTaskbar: true, // un bouton dans la barre des tâches serait filmé
+    alwaysOnTop: true,
+    thickFrame: false, // sinon Windows impose une largeur minimale à la barre verticale
+  }, 'bar/bar.html');
+  current.bar = info.win;
+  info.win.setContentProtection(true); // absente des vidéos et des photos
+  info.win.setAlwaysOnTop(true, 'screen-saver');
+  info.win.on('closed', () => barLost(current));
+  info.win.webContents.on('render-process-gone', () => barLost(current));
+  info.win.on('moved', () => barMoved());
+  current.canHide = globalShortcut.register(SHOW_BAR, () => setHidden(!current.hidden));
+  try {
+    await info.loaded;
+  } catch (error) {
+    if (recording !== current) return;
+    closeBar();
+    throw new Error(`Barre indisponible : ${error.message}`);
+  }
+  if (recording !== current) return;
+  camShow(cam);
+  // au cas où la page ne donnerait pas sa taille
+  setTimeout(() => { if (recording === current && !current.sized) showBar(); }, 1500);
+  if (alive(mainWindow)) mainWindow.hide();
+}
+
+function showBar() {
+  recording.sized = true;
+  if (!recording.hidden && alive(recording.bar) && !recording.bar.isVisible()) recording.bar.showInactive();
+  raise();
+}
+
+function closeBar() {
+  const current = recording;
+  if (!current) return;
+  recording = null;
+  globalShortcut.unregister(SHOW_BAR);
+  closeDraw();
+  for (const win of [current.cam, current.bar]) if (alive(win)) win.destroy();
+}
+
+// Taille demandée par la page ; le côté le plus proche d'un bord reste en place.
+function barLayout(size) {
+  if (!recording || !alive(recording.bar)) return;
+  const { bar } = recording;
+  const width = between(Math.ceil(finite(size?.width)), 24, 4000);
+  const height = between(Math.ceil(finite(size?.height)), 24, 4000);
+  const old = bar.getContentBounds();
+  const area = electron.screen.getDisplayMatching(old).workArea;
+  let { x, y } = old;
+  if (recording.sized) {
+    // dans le sens de l'extension, le côté de la rangée principale ; dans l'autre, le bord le plus proche
+    const { orientation, flip } = recording;
+    const right = orientation === 'v' ? flip : area.x + area.width - (old.x + old.width) < old.x - area.x;
+    const bottom = orientation === 'h' ? flip : area.y + area.height - (old.y + old.height) < old.y - area.y;
+    if (right) x = old.x + old.width - width;
+    if (bottom) y = old.y + old.height - height;
+  } else {
+    x = Math.round(area.x + (area.width - width) / 2);
+  }
+  x = Math.round(between(x, area.x, Math.max(area.x, area.x + area.width - width)));
+  y = Math.round(between(y, area.y, Math.max(area.y, area.y + area.height - height)));
+  bar.setResizable(true); // certains systèmes refusent sinon de changer la taille
+  bar.setContentBounds({ x, y, width, height });
+  bar.setResizable(false);
+  showBar();
+}
+
+// La « rangée principale » (le temps et les boutons) : son épaisseur, en large ou en haut.
+const ROW = { h: 46, v: 52 };
+
+// Vrai si la rangée principale est dans la moitié basse de l'écran (barre verticale : droite). La fenêtre garde alors
+// ce bord, et l'extension et le message passent avant la rangée, qui ne bouge pas.
+function farSide(b, orientation, flip) {
+  const area = electron.screen.getDisplayMatching(b).workArea;
+  const [at, length] = orientation === 'h' ? ['y', 'height'] : ['x', 'width'];
+  const row = flip ? b[at] + b[length] - ROW[orientation] / 2 : b[at] + ROW[orientation] / 2;
+  return row > area[at] + area[length] / 2;
+}
+
+function setFlip(flip) {
+  if (recording.flip === flip) return;
+  recording.flip = flip;
+  sendToBar('barFlip', flip);
+}
+
+function setOrientation(orientation) {
+  if (!recording || recording.orientation === orientation || !alive(recording.bar)) return;
+  const b = recording.bar.getBounds();
+  const area = electron.screen.getDisplayMatching(b).workArea;
+  recording.orientation = orientation;
+  setFlip(orientation === 'h' ? b.y + b.height / 2 > area.y + area.height / 2
+    : b.x + b.width / 2 > area.x + area.width / 2);
+  sendToBar('barOrientation', orientation);
+}
+
+// Après un déplacement : verticale près d'un côté, horizontale près du haut ou du bas.
+function barMoved() {
+  if (!recording || !alive(recording.bar)) return;
+  const b = recording.bar.getBounds();
+  const area = electron.screen.getDisplayMatching(b).workArea;
+  const side = Math.min(b.x - area.x, area.x + area.width - (b.x + b.width));
+  const level = Math.min(b.y - area.y, area.y + area.height - (b.y + b.height));
+  let { x, y } = b;
+  const before = recording.orientation;
+  if (side < EDGE && side < level) setOrientation('v');
+  else if (level < EDGE) setOrientation('h');
+  if (recording.orientation === before) {
+    const flip = farSide(b, before, recording.flip);
+    if (flip !== recording.flip) {
+      // l'extension change de côté : la rangée principale reste là où on l'a lâchée
+      if (before === 'h') y = flip ? b.y + ROW.h - b.height : b.y + b.height - ROW.h;
+      else x = flip ? b.x + ROW.v - b.width : b.x + b.width - ROW.v;
+      setFlip(flip);
+    }
+  }
+  // la barre reste entière sur son écran
+  x = Math.round(between(x, area.x, Math.max(area.x, area.x + area.width - b.width)));
+  y = Math.round(between(y, area.y, Math.max(area.y, area.y + area.height - b.height)));
+  if (x !== b.x || y !== b.y) recording.bar.setPosition(x, y);
+}
+
+// Zone enregistrée, en coordonnées de l'écran.
+function regionRect() {
+  const { bounds } = findDisplay(recording.region.displayId);
+  const { bbox } = recording.region;
+  return {
+    x: bounds.x + bbox.x * bounds.width,
+    y: bounds.y + bbox.y * bounds.height,
+    width: bbox.w * bounds.width,
+    height: bbox.h * bounds.height,
+  };
+}
+
+// La vignette reste entière dans la zone (dans le tracé d'une zone libre). `rect` est gardé sans arrondi, pour ne
+// pas dériver. `mode` : 'set', 'drag' ou 'scale' (voir fit.js).
+function placeCam(rect, mode = 'set') {
+  const zone = regionRect();
+  const ratio = rect.width / rect.height;
+  let width = between(rect.width, Math.min(48, zone.width), zone.width);
+  let height = width / ratio;
+  if (height > zone.height) {
+    height = zone.height;
+    width = height * ratio;
+  }
+  let place = {
+    x: between(rect.x, zone.x, zone.x + zone.width - width),
+    y: between(rect.y, zone.y, zone.y + zone.height - height),
+    width,
+    height,
+  };
+  const { points, displayId } = recording.region;
+  if (points) {
+    const { bounds } = findDisplay(displayId);
+    place = fitBubble(place, {
+      mode,
+      previous: recording.camRect,
+      circle: recording.camOptions.shape === 'circle',
+      polygon: points.map(([x, y]) => [bounds.x + x * bounds.width, bounds.y + y * bounds.height]),
+      zone,
+    });
+  }
+  recording.camRect = place;
+  const r = place;
+  if (!alive(recording.cam)) return;
+  recording.cam.setBounds({
+    x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height),
+  });
+}
+
+function camMoved() {
+  const zone = regionRect();
+  const r = recording.camRect;
+  if (!alive(mainWindow)) return;
+  mainWindow.webContents.send('camMoved', {
+    x: (r.x - zone.x) / zone.width,
+    y: (r.y - zone.y) / zone.height,
+    w: r.width / zone.width,
+    h: r.height / zone.height,
+  });
+}
+
+function camShow(cam) {
+  if (!recording) return;
+  if (!cam) {
+    const win = recording.cam;
+    recording.cam = null;
+    if (alive(win)) win.destroy();
+    return;
+  }
+  const { rect, deviceId, shape, mirror } = cam;
+  const zone = regionRect();
+  const wanted = {
+    x: zone.x + unit(rect?.x) * zone.width,
+    y: zone.y + unit(rect?.y) * zone.height,
+    width: Math.max(1, unit(rect?.w) * zone.width),
+    height: Math.max(1, unit(rect?.h) * zone.height),
+  };
+  const options = {
+    deviceId: typeof deviceId === 'string' ? deviceId : '',
+    shape: shape === 'circle' ? 'circle' : 'rect',
+    mirror: mirror === true,
+  };
+  recording.camOptions = options;
+  if (alive(recording.cam)) {
+    placeCam(wanted);
+    recording.cam.webContents.send('cam', options);
+    return;
+  }
+  // transparente (pour le rond) et sans protection : elle doit être filmée
+  const info = createWindow('cam', {
+    ...VEIL, movable: true, focusable: false, x: 0, y: 0, width: 160, height: 90,
+  }, 'cam/cam.html');
+  const { win } = info;
+  recording.cam = win;
+  win.setAlwaysOnTop(true, 'screen-saver');
+  placeCam(wanted);
+  const current = recording;
+  const lost = () => setImmediate(() => {
+    if (recording !== current || current.cam !== win) return;
+    camShow(null);
+    if (alive(mainWindow)) mainWindow.webContents.send('barCommand', 'camLost'); // le bouton s'éteint
+  });
+  win.on('closed', lost);
+  win.webContents.on('render-process-gone', lost);
+  info.loaded.then(() => {
+    if (recording !== current || current.cam !== win) return;
+    placeCam(current.camRect); // seconde pose : Windows se trompe parfois de taille à la première
+    win.showInactive();
+    raise();
+  }, lost);
+}
+
+function camDrag(dx, dy) {
+  if (!recording?.camRect || !alive(recording.cam)) return;
+  const r = recording.camRect;
+  placeCam({ ...r, x: r.x + finite(dx), y: r.y + finite(dy) }, 'drag');
+  camMoved();
+}
+
+function camScale(factor) {
+  if (!recording?.camRect || !alive(recording.cam)) return;
+  const r = recording.camRect;
+  const k = between(finite(factor), 0.5, 2);
+  const grown = { x: r.x - r.width * (k - 1) / 2, y: r.y - r.height * (k - 1) / 2, width: r.width * k, height: r.height * k };
+  placeCam(grown, 'scale');
+  camMoved();
+}
+
+async function confirmRestart() {
+  const parent = recording && alive(recording.bar) && recording.bar.isVisible() ? recording.bar : null;
+  const options = {
+    type: 'warning',
+    title: TITLE,
+    message: 'Recommencer la vidéo ?',
+    detail: 'La vidéo en cours sera supprimée définitivement.',
+    buttons: ['Continuer la vidéo', 'Supprimer et recommencer'],
+    defaultId: 0,
+    cancelId: 0,
+    noLink: true,
+  };
+  const { response } = await (parent ? dialog.showMessageBox(parent, options) : dialog.showMessageBox(options));
+  return response === 1;
+}
+
+// Photo prise pendant une vidéo : enregistrée sans boîte de dialogue (elle serait filmée).
+async function savePhoto(png) {
+  const data = pngBuffer(png);
+  const directory = path.join(app.getPath('pictures'), TITLE);
+  await fs.promises.mkdir(directory, { recursive: true });
+  const two = (n) => String(n).padStart(2, '0');
+  const d = new Date();
+  const name = `Capture ${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} `
+    + `${two(d.getHours())}-${two(d.getMinutes())}-${two(d.getSeconds())}`;
+  for (let n = 1; ; n++) {
+    const file = path.join(directory, n === 1 ? `${name}.png` : `${name} (${n}).png`);
+    try {
+      await fs.promises.writeFile(file, data, { flag: 'wx' });
+      savedPaths.add(path.resolve(file));
+      return file;
+    } catch (error) {
+      if (error.code !== 'EEXIST' || n >= 100) throw error;
+    }
+  }
 }
 
 // ---------- images et fichiers ----------
@@ -712,16 +1063,47 @@ function registerHandlers() {
   handle('recWrite', main, (_info, id, track, bytes) => store.write(id, track, bytes));
   handle('recExport', main, recExport);
   handle('recDiscard', main, (_info, id) => recDiscard(id));
-  handle('showDrawOverlay', main, (_info, region) => showDrawOverlay(region));
-  handle('hideDrawOverlay', main, () => closeDraw());
+  handle('barOpen', main, (_info, options) => barOpen(options));
+  handle('barState', main, (_info, state) => {
+    if (!recording) return;
+    recording.state = cleanState(state);
+    sendToBar('barState', barState());
+  });
+  handle('barClose', main, () => {
+    closeBar();
+    showMain();
+  });
+  handle('camShow', main, (_info, cam) => camShow(cam));
+  handle('confirmRestart', main, () => confirmRestart());
+  handle('savePhoto', main, (_info, png) => savePhoto(png));
+
+  const bar = ['bar'];
+  handle('getBarState', bar, () => (recording
+    ? { state: barState(), orientation: recording.orientation, flip: recording.flip } : null));
+  handle('barCommand', bar, (_info, command) => {
+    if (!COMMANDS.includes(command)) throw new Error('Commande inconnue');
+    if (alive(mainWindow)) mainWindow.webContents.send('barCommand', command);
+  });
+  handle('barLayout', bar, (_info, size) => barLayout(size));
+  handle('barRotate', bar, () => setOrientation(recording?.orientation === 'h' ? 'v' : 'h'));
+  handle('barHide', bar, () => { if (recording?.canHide) setHidden(true); });
+  handle('barDraw', bar, async (_info, on) => {
+    if (!recording) return;
+    if (on) await showDrawOverlay(recording.region);
+    else closeDraw();
+  });
+
+  handle('getCam', ['cam'], () => recording?.camOptions ?? null);
+  handle('camDrag', ['cam'], (_info, dx, dy) => camDrag(dx, dy));
+  handle('camScale', ['cam'], (_info, factor) => camScale(factor));
   handle('showInFolder', ['main', 'editor'], (_info, file) => showInFolder(file));
 
   handle('getSelectOptions', ['select'], (info) => info.options);
   handle('selectDone', ['select'], selectDone);
 
-  handle('getDrawRegion', ['overlay', 'toolbar'], () => draw?.region ?? null);
-  handle('setBrush', ['toolbar'], (_info, brush) => setBrush(brush));
-  handle('drawCommand', ['toolbar'], (_info, command) => drawCommand(command));
+  handle('getDrawRegion', ['overlay'], () => draw?.region ?? null);
+  handle('setBrush', bar, (_info, brush) => setBrush(brush));
+  handle('drawCommand', bar, (_info, command) => drawCommand(command));
 
   handle('getEditorImage', ['editor'], (info) => info.image);
   handle('editorChanged', ['editor'], editorChanged);
@@ -729,13 +1111,20 @@ function registerHandlers() {
   handle('copyPng', ['editor', 'main'], copyPng);
 }
 
-// Seule la fenêtre principale accède à la caméra, au micro et à la capture d'écran.
+// La fenêtre principale accède à la caméra, au micro et à la capture d'écran ; la vignette, à la caméra seule.
 function setPermissions() {
   const ses = electron.session.defaultSession;
-  const allowed = (contents, permission) => Boolean(contents) && windows.get(contents.id)?.kind === 'main'
-    && (permission === 'media' || permission === 'display-capture');
-  ses.setPermissionRequestHandler((contents, permission, callback) => callback(allowed(contents, permission)));
-  ses.setPermissionCheckHandler((contents, permission) => allowed(contents, permission));
+  const allowed = (contents, permission, media) => {
+    const kind = contents && windows.get(contents.id)?.kind;
+    if (kind === 'main') return permission === 'media' || permission === 'display-capture';
+    return kind === 'cam' && permission === 'media' && !media.includes('audio');
+  };
+  ses.setPermissionRequestHandler((contents, permission, callback, details) => {
+    callback(allowed(contents, permission, details?.mediaTypes ?? []));
+  });
+  ses.setPermissionCheckHandler((contents, permission, _origin, details) => (
+    allowed(contents, permission, [details?.mediaType])
+  ));
 
   // getDisplayMedia ne rend que l'écran annoncé juste avant par prepareCapture.
   ses.setDisplayMediaRequestHandler((request, callback) => {
@@ -763,7 +1152,11 @@ function start() {
   nativeTheme.on('updated', paintBackgrounds);
   electron.screen.on('display-removed', () => {
     closeSelection(null);
-    if (draw && !electron.screen.getAllDisplays().some((d) => String(d.id) === draw.region.displayId)) dropDraw();
+    const id = recording?.region.displayId;
+    if (id && !electron.screen.getAllDisplays().some((d) => String(d.id) === id)) {
+      closeBar();
+      showMain();
+    }
   });
   createMainWindow();
 }
@@ -773,12 +1166,9 @@ if (!app.requestSingleInstanceLock()) {
 } else {
   app.on('second-instance', () => {
     if (!store) return;
-    if (!mainWindow) createMainWindow();
-    else {
-      if (mainWindow.isMinimized()) mainWindow.restore();
-      mainWindow.show();
-      mainWindow.focus();
-    }
+    if (recording) setHidden(false); // relancer l'application ramène la barre masquée
+    else if (!mainWindow) createMainWindow();
+    else showMain();
   });
   app.on('window-all-closed', () => app.quit());
   app.on('will-quit', release);

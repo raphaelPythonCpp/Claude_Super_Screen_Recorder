@@ -1,4 +1,4 @@
-"""Tests des pages de sélection, de pinceau et de retouche, dans Chromium sans écran.
+"""Tests des pages de sélection, de pinceau, de la barre d'enregistrement et de retouche, dans Chromium sans écran.
 
 Linux :
   PYTHONPATH=<dossier des paquets Python> \
@@ -6,6 +6,7 @@ Linux :
   python3 -B tests/test_dessin.py [dossier où écrire des captures de contrôle]
 """
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -40,6 +41,20 @@ FAKE = """
     savePng: async (png) => { window.saved = png; log('savePng', png.length); return 'C:\\\\Captures\\\\capture.png'; },
     copyPng: async (png) => { window.saved = png; log('copyPng', png.length); },
     editorChanged: async () => { log('editorChanged'); },
+    // barre d'enregistrement
+    getBarState: async () => config.bar,
+    onBarState: (cb) => { window.sendState = cb; },
+    onBarOrientation: (cb) => { window.sendOrientation = cb; },
+    onBarFlip: (cb) => { window.sendFlip = cb; },
+    onDrawLost: (cb) => { window.sendDrawLost = cb; },
+    barCommand: async (command) => log('barCommand', command),
+    barLayout: async (size) => log('barLayout', size),
+    barRotate: async () => log('barRotate'),
+    barHide: async () => log('barHide'),
+    barDraw: async (on) => {
+      log('barDraw', on);
+      if (on && window.drawFails) throw new Error('Pinceau indisponible : test');
+    },
   };
 })();
 """
@@ -336,40 +351,179 @@ def test_overlay(browser):
     close(page, "calque forme libre")
 
 
-def test_toolbar(browser):
-    page = open_page(browser, "draw/toolbar.html", {}, 760, 56, 1.5)
-    first = {"color": "#ff3b30", "width": 5, "mode": "pass"}
-    check("barre : état initial envoyé", calls(page, "setBrush") == [first], calls(page, "setBrush"))
-    shot(page, "barre.png")
-    last = lambda: calls(page, "setBrush")[-1]
-    page.click("[data-mode=draw]")
-    check("barre : activer le pinceau", last()["mode"] == "draw")
-    page.click("[data-mode=draw]")
-    check("barre : le désactiver", last()["mode"] == "pass")
-    page.click("[data-mode=erase]")
-    check("barre : gomme", last()["mode"] == "erase")
-    page.click("[data-color='#34c759']")
-    check("barre : une couleur repasse au pinceau", last() == {**first, "color": "#34c759", "mode": "draw"}, last())
-    page.fill("#color", "#123456")
-    check("barre : couleur libre", last()["color"] == "#123456")
-    page.fill("#width", "22")
-    check("barre : épaisseur", last()["width"] == 22 and page.inner_text("#width-value") == "22 px")
-    shot(page, "barre-active.png")
-    page.click("#undo")
-    page.click("#clear")
-    page.keyboard.press("Control+z")
-    check("barre : annuler et tout effacer", calls(page, "drawCommand") == ["undo", "clear", "undo"])
-    page.keyboard.press("Escape")
-    check("barre : Échap rend la souris", last()["mode"] == "pass")
-    for width in (760, 640, 620, 569, 480):  # main.js : min(760, écran) × 56
-        page.set_viewport_size({"width": width, "height": 56})
-        fits = page.evaluate("""[...document.querySelectorAll('button, #width, .custom-color')].every(e => {
-            const r = e.getBoundingClientRect();
-            return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; })""")
-        check(f"barre : tout visible en {width}x56", fits)
-        if width in (760, 569):
-            shot(page, f"barre-{width}.png")
-    close(page, "barre")
+BAR_STATE = {"elapsed": 65432, "paused": False, "busy": False, "mic": False, "system": True, "cam": False,
+             "notice": "", "canHide": True}
+
+# Contrôles visibles de la barre : hors de la fenêtre, ou qui se chevauchent, ou recouverts par autre chose.
+BAR_LAYOUT = """() => {
+  const all = [...document.querySelectorAll('button, input, .wheel-disc, #notice, .grip')]
+    .filter((e) => e.offsetParent && e.getClientRects().length);
+  const name = (e) => e.id || e.dataset.mode || e.dataset.color || e.className;
+  const boxes = all.map((e) => [name(e), e.getBoundingClientRect(), e]);
+  const out = boxes.filter(([, r]) => r.left < 0 || r.top < 0 || r.right > innerWidth + .01 || r.bottom > innerHeight + .01)
+    .map(([n, r]) => `${n} dépasse ${Math.round(r.right)}×${Math.round(r.bottom)} > ${innerWidth}×${innerHeight}`);
+  for (let i = 0; i < boxes.length; i++) {
+    const [n, a, e] = boxes[i];
+    for (const [m, b] of boxes.slice(i + 1)) {
+      if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > .5
+          && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > .5) out.push(`${n} chevauche ${m}`);
+    }
+    if (e.tagName === 'BUTTON' && !e.disabled) {
+      const hit = document.elementFromPoint(a.left + a.width / 2, a.top + a.height / 2);
+      if (!e.contains(hit)) out.push(`${n} recouvert`);
+    }
+  }
+  return out;
+}"""
+
+
+def bar_fit(page, label, name=None):
+    """Donne à la page la taille qu'elle a demandée, comme main.js, puis vérifie la disposition."""
+    page.wait_for_timeout(120)
+    size = calls(page, "barLayout")[-1]
+    page.set_viewport_size(size)
+    page.wait_for_timeout(120)
+    check(f"barre : {label} : taille stable", calls(page, "barLayout")[-1] == size, (size, calls(page, "barLayout")[-1]))
+    bad = page.evaluate(BAR_LAYOUT)
+    check(f"barre : {label} : tout visible, sans chevauchement", not bad, (size, bad))
+    if name:
+        shot(page, name)
+    return size
+
+
+def test_bar(browser):
+    for orientation in ("h", "v"):
+        page = open_page(browser, "bar/bar.html", {"bar": {"state": BAR_STATE, "orientation": orientation}}, 900, 900,
+                         1.5)
+        wait(page, "window.calls.some((c) => c[0] === 'barLayout')")
+        send = lambda **k: page.evaluate("s => sendState(s)", {**BAR_STATE, **k})
+        pressed = lambda: [page.get_attribute(f"#{n}", "aria-pressed") for n in ("mic", "system", "cam")]
+        time = lambda: page.inner_text("#time")
+        check(f"barre {orientation} : temps et sources de départ", time() == "01:05"
+              and pressed() == ["false", "true", "false"], (time(), pressed()))
+        unnamed = page.evaluate("""[...document.querySelectorAll('button, input')]
+            .filter((e) => !e.title || !(e.getAttribute('aria-label') || e.title)).map((e) => e.id || e.dataset.mode)""")
+        check(f"barre {orientation} : chaque bouton a un titre et un nom", not unnamed, unnamed)
+        check(f"barre {orientation} : aucun bouton d'arrêt en plus du temps", page.evaluate(
+            "[...document.querySelectorAll('button')].filter((b) => /arrêt/i.test(b.title)).map((b) => b.id)") == ["stop"])
+        check(f"barre {orientation} : le pinceau est replié, sans calque", not page.is_visible("#brush")
+              and not calls(page, "barDraw"))
+        closed = bar_fit(page, f"{orientation} fermée", f"bar-{orientation}.png")
+        check(f"barre {orientation} : forme", (closed["width"] > 4 * closed["height"]) if orientation == "h"
+              else (closed["height"] > 4 * closed["width"]), closed)
+        for button in ("stop", "pause", "mic", "system", "cam", "photo", "restart"):
+            page.click(f"#{button}")
+        check(f"barre {orientation} : chaque bouton envoie sa commande", calls(page, "barCommand")
+              == ["stop", "pause", "mic", "system", "cam", "photo", "restart"], calls(page, "barCommand"))
+        page.click("#rotate")
+        page.click("#hide")
+        check(f"barre {orientation} : pivoter et masquer", len(calls(page, "barRotate")) == 1
+              and len(calls(page, "barHide")) == 1)
+
+        send(mic=True, system=False, cam=True, paused=True, elapsed=3723000)
+        check(f"barre {orientation} : état affiché", pressed() == ["true", "false", "true"] and time() == "1:02:03"
+              and page.get_attribute("#pause", "title") == "Reprendre"
+              and page.evaluate("document.body.classList.contains('paused')"), (time(), pressed()))
+        bar_fit(page, f"{orientation} plus d'une heure", f"bar-{orientation}-1h.png")
+        send(busy=True)
+        enabled = page.evaluate("[...document.querySelectorAll('[data-command]')].filter((b) => !b.disabled).length")
+        check(f"barre {orientation} : occupée, les commandes sont grisées", enabled == 0, enabled)
+        send(canHide=False)
+        check(f"barre {orientation} : masquer grisé sans raccourci", page.is_disabled("#hide")
+              and "indisponible" in page.get_attribute("#hide", "title"))
+        send(notice="Photo enregistrée dans Images › Super Screen Recorder")
+        check(f"barre {orientation} : message affiché", page.is_visible("#notice")
+              and page.inner_text("#notice").startswith("Photo"))
+        bar_fit(page, f"{orientation} avec message", f"bar-{orientation}-message.png")
+        send()
+        check(f"barre {orientation} : message retiré", not page.is_visible("#notice"))
+        check(f"barre {orientation} : taille d'origine après le message",
+              bar_fit(page, f"{orientation} message retiré") == closed)
+
+        # pinceau
+        page.set_viewport_size({"width": 900, "height": 900})
+        page.click("#draw")
+        wait(page, "window.calls.some((c) => c[0] === 'setBrush' && c[1].mode === 'draw')")
+        page.wait_for_timeout(100)
+        last = lambda: calls(page, "setBrush")[-1]
+        first = {"color": "#ff3b30", "width": 5, "mode": "draw"}
+        check(f"barre {orientation} : pinceau déplié : calque créé, pinceau donné après", page.is_visible("#brush")
+              and calls(page, "barDraw") == [True] and last() == first
+              and page.get_attribute("#draw", "aria-pressed") == "true", (calls(page, "barDraw"), last()))
+        opened = bar_fit(page, f"{orientation} pinceau", f"bar-{orientation}-pinceau.png")
+        across = "height" if orientation == "h" else "width"
+        check(f"barre {orientation} : l'extension est {'dessous' if orientation == 'h' else 'à côté'}",
+              opened[across] > 1.6 * closed[across], (closed, opened))
+        page.click("[data-mode=draw]")
+        check(f"barre {orientation} : recliquer rend la souris", last()["mode"] == "pass")
+        page.click("[data-mode=erase]")
+        check(f"barre {orientation} : gomme", last()["mode"] == "erase")
+        order = page.evaluate("""[...document.querySelectorAll('#brush .swatch, #wheel-button')]
+            .map((b) => b.title)""")
+        check(f"barre {orientation} : bleu, rouge, vert, blanc, noir puis cercle", order
+              == ["Bleu", "Rouge", "Vert", "Blanc", "Noir", "Cercle chromatique"], order)
+        page.click("[data-color='#34c759']")
+        check(f"barre {orientation} : une couleur repasse au pinceau", last() == {**first, "color": "#34c759"}, last())
+        page.evaluate("""() => { const e = document.getElementById('width'); e.value = 22;
+            e.dispatchEvent(new Event('input', { bubbles: true })); }""")
+        check(f"barre {orientation} : épaisseur", last()["width"] == 22)
+        page.click("#undo")
+        page.click("#clear")
+        page.keyboard.press("Control+z")
+        check(f"barre {orientation} : annuler, tout effacer, Ctrl+Z",
+              calls(page, "drawCommand") == ["undo", "clear", "undo"], calls(page, "drawCommand"))
+        page.set_viewport_size({"width": 900, "height": 900})
+        page.click("#wheel-button")
+        page.wait_for_timeout(100)
+        wheel = bar_fit(page, f"{orientation} cercle ouvert", f"bar-{orientation}-cercle.png")
+        check(f"barre {orientation} : le cercle agrandit la barre", page.is_visible(".wheel-disc")
+              and wheel[across] > opened[across], (opened, wheel))
+        r = page.evaluate("document.querySelector('.wheel-disc').getBoundingClientRect().toJSON()")
+        page.mouse.click(r["x"] + r["width"] - 2, r["y"] + r["height"] / 2)
+        red = last()
+        page.mouse.click(r["x"] + r["width"] / 2, r["y"] + r["height"] - 2)
+        check(f"barre {orientation} : couleur prise sur le cercle", red["color"].startswith("#ff") and
+              red["color"] != "#34c759" and last()["color"].endswith("ff") and last()["mode"] == "draw",
+              (red, last()))
+        page.keyboard.press("Escape")
+        check(f"barre {orientation} : Échap ferme d'abord le cercle", not page.is_visible("#wheel")
+              and last()["mode"] == "draw", last())
+        page.keyboard.press("Escape")
+        check(f"barre {orientation} : puis rend la souris", last()["mode"] == "pass")
+        check(f"barre {orientation} : refermé, même taille qu'avant",
+              bar_fit(page, f"{orientation} cercle refermé") == opened)
+        page.set_viewport_size({"width": 900, "height": 900})
+        page.click("#wheel-button")
+        page.click("#draw")
+        page.wait_for_timeout(100)
+        check(f"barre {orientation} : replier ferme le cercle et le calque", not page.is_visible("#brush")
+              and not page.is_visible("#wheel") and calls(page, "barDraw") == [True, False]
+              and page.get_attribute("#draw", "aria-pressed") == "false", calls(page, "barDraw"))
+        check(f"barre {orientation} : taille d'origine", bar_fit(page, f"{orientation} replié") == closed)
+        page.keyboard.press("Control+z")
+        check(f"barre {orientation} : Ctrl+Z sans pinceau : rien", len(calls(page, "drawCommand")) == 3)
+
+        # calque perdu, calque impossible
+        page.click("#draw")
+        page.wait_for_timeout(100)
+        page.evaluate("sendDrawLost()")
+        page.wait_for_timeout(100)
+        check(f"barre {orientation} : calque perdu : extension repliée", not page.is_visible("#brush")
+              and page.get_attribute("#draw", "aria-pressed") == "false", calls(page, "barDraw"))
+        page.evaluate("window.drawFails = true")
+        page.set_viewport_size({"width": 900, "height": 900})
+        page.click("#draw")
+        page.wait_for_timeout(200)
+        check(f"barre {orientation} : calque impossible : replié avec le message", not page.is_visible("#brush")
+              and "indisponible" in page.inner_text("#notice"), page.inner_text("body"))
+        page.errors[:] = [e for e in page.errors if "indisponible : test" not in e]  # signalée exprès
+        page.wait_for_timeout(6500)
+        check(f"barre {orientation} : le message disparaît", not page.is_visible("#notice"))
+        page.evaluate("o => sendOrientation(o)", "v" if orientation == "h" else "h")
+        turned = bar_fit(page, f"{orientation} pivotée")
+        check(f"barre {orientation} : pivotée à la demande", (turned["height"] > turned["width"]) ==
+              (orientation == "h"), turned)
+        close(page, f"barre {orientation}")
 
 
 # ---------- éditeur ----------
@@ -462,7 +616,7 @@ def test_editor(browser):
     wait(page, "calls.filter(c => c[0] === 'copyPng').length === 2 && !document.getElementById('save').disabled")
     check("éditeur : Ctrl+C copie l'image", True)
     page.click("[data-mode=draw]")
-    page.click("[data-color='#ffcc00']")
+    page.click("[data-color='#0a84ff']")
     page.fill("#width", "8")
     drag(page, client(page, 500, 700), client(page, 650, 600), client(page, 800, 720), client(page, 1000, 620))
     page.click("[data-color='#34c759']")
@@ -536,6 +690,71 @@ def test_editor(browser):
     close(page, "éditeur 8K")
 
 
+def wheel_point(page, angle, radius):
+    """Point de la fenêtre sur le cercle chromatique : angle en degrés, sens inverse des aiguilles depuis la droite ;
+    rayon 1 = le bord."""
+    r = page.evaluate("document.querySelector('.wheel-disc').getBoundingClientRect().toJSON()")
+    half = r["width"] / 2
+    return (r["left"] + half * (1 + radius * math.cos(math.radians(angle))),
+            r["top"] + half * (1 - radius * math.sin(math.radians(angle))))
+
+
+def test_wheel(browser):
+    page = editor_page(browser, 1600, 900)
+    swatches = page.evaluate("[...document.querySelectorAll('.swatch')].map(b => [b.title, b.dataset.color])")
+    check("couleurs : bleu, rouge, vert, blanc, noir", swatches == [
+        ["Bleu", "#0a84ff"], ["Rouge", "#ff3b30"], ["Vert", "#34c759"], ["Blanc", "#ffffff"], ["Noir", "#000000"]],
+        swatches)
+    chosen = lambda: page.evaluate("""[...[...document.querySelectorAll('.swatch[aria-pressed=true]')]
+        .map(b => b.title), ...(document.querySelector('#wheel-button.chosen') ? ['cercle'] : [])]""")
+    state = lambda: (page.is_visible("#wheel"), page.get_attribute("#wheel-button", "aria-expanded"))
+    check("rouge par défaut", chosen() == ["Rouge"], chosen())
+    check("cercle : fermé au départ", state() == (False, "false"), state())
+    page.click("#wheel-button")
+    check("cercle : le bouton l'ouvre", state() == (True, "true"), state())
+    page.click("#wheel-button")
+    check("cercle : le bouton le referme", state() == (False, "false"), state())
+    page.click("#wheel-button")
+
+    # (angle, rayon, couleur attendue) ; au-delà du bord on glisse hors du disque : la teinte est pure
+    cases = [(0, 2, "ff0000"), (60, 2, "ff8000"), (120, 2, "ffff00"), (180, 2, "00ff00"), (225, 2, "00ffff"),
+             (270, 2, "0000ff"), (315, 2, "ff00ff"), (0, 0.5, "ff8080"), (0, 0, "ffffff")]
+    probes = [(100 + 170 * i, 800) for i in range(len(cases))]
+    for (angle, radius, _), probe in zip(cases, probes):
+        if radius > 1:
+            drag(page, wheel_point(page, angle, 0.5), wheel_point(page, angle, radius))
+        else:
+            page.mouse.click(*wheel_point(page, angle, radius))
+        page.mouse.click(*client(page, *probe))  # un point de cette couleur
+    check("cercle : reste ouvert après un choix", page.is_visible("#wheel"))
+    for (angle, radius, expected), pixel in zip(cases, export(page, probes)["pixels"]):
+        wanted = [int(expected[i:i + 2], 16) for i in (0, 2, 4)] + [255]
+        check(f"cercle : #{expected} à {angle}° (rayon {radius})",
+              all(abs(a - b) <= 4 for a, b in zip(pixel, wanted)), pixel)
+
+    page.mouse.click(*wheel_point(page, 150, 0.8))
+    check("cercle : signalé comme choisi, avec un repère", chosen() == ["cercle"] and page.is_visible(".wheel-mark"),
+          chosen())
+    shot(page, "editeur-cercle.png")
+    page.click("[data-color='#34c759']")
+    check("une pastille referme le cercle", state() == (False, "false") and chosen() == ["Vert"], (state(), chosen()))
+
+    page.focus("#wheel-button")
+    page.keyboard.press("Enter")
+    focused = lambda: page.evaluate("document.activeElement.id || document.activeElement.className")
+    check("clavier : ouvrir place le focus sur le cercle", focused() == "wheel-disc", focused())
+    for _ in range(60):
+        page.keyboard.press("ArrowDown")
+    page.keyboard.press("Escape")
+    check("clavier : Échap referme et rend le focus au bouton",
+          state() == (False, "false") and focused() == "wheel-button", (state(), focused()))
+    page.mouse.click(*client(page, 800, 650))
+    pixel = export(page, [(800, 650)])["pixels"][0]
+    check("clavier : les flèches choisissent la couleur (vers le bas : bleu)",
+          pixel[0] <= 20 and pixel[1] <= 20 and pixel[2] == 255, pixel)
+    close(page, "cercle chromatique")
+
+
 def test_long_history(browser):
     page = editor_page(browser, 7680, 4320, 1600, 900, 1)
     times = page.evaluate("""() => {
@@ -561,7 +780,7 @@ def test_themes(browser):
     select = {"options": {"shape": "rect", "displayId": "7"},
               "displays": [{"id": "7", "bounds": {"x": 0, "y": 0, "width": 960, "height": 540}, "scaleFactor": 1}]}
     pages = [("select/select.html", select, 960, 540, ".box.hint"),
-             ("draw/toolbar.html", {}, 640, 56, "body"),
+             ("bar/bar.html", {"bar": {"state": BAR_STATE, "orientation": "h"}}, 640, 120, "body"),
              ("editor/editor.html", {"image": {"w": 900, "h": 500}}, 1000, 640, ".bar")]
     for path, config, width, height, panel in pages:
         name = path.split("/")[1].split(".")[0]
@@ -575,8 +794,8 @@ def test_themes(browser):
             if name == "editor":
                 wait(page, "!document.getElementById('save').disabled")
                 drag(page, client(page, 80, 300), client(page, 700, 350))
-            if name == "toolbar":
-                page.click("[data-mode=draw]")
+            if name == "bar":
+                page.click("#draw")
             page.mouse.move(width - 2, height - 2)
             colors.append(page.evaluate("""s => { const c = getComputedStyle(document.querySelector(s));
                 return [c.backgroundColor, c.color]; }""", panel))
@@ -589,7 +808,7 @@ def test_themes(browser):
 
 with sync_playwright() as p:
     browser = p.chromium.launch(args=["--disable-audio-output", "--mute-audio"])
-    for test in (test_select, test_overlay, test_toolbar, test_editor, test_long_history, test_themes):
+    for test in (test_select, test_overlay, test_bar, test_editor, test_wheel, test_long_history, test_themes):
         test(browser)
     browser.close()
 

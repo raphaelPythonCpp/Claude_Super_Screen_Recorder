@@ -39,7 +39,6 @@
     shot: null,            // image de l'écran pour l'aperçu
     session: null,         // enregistrement en cours
     last: null,            // {id, job} à exporter
-    drawOn: false,
   };
   const SPEEDS = [0.5, 1, 2, 4];
   let customSpeed = !SPEEDS.includes(settings.speed);
@@ -56,6 +55,7 @@
   function showError(message) {
     $('errorText').textContent = message;
     $('error').hidden = false;
+    if (state.session) note(message); // la fenêtre est masquée : le message passe par la barre
   }
   const hideError = () => { $('error').hidden = true; };
 
@@ -359,15 +359,18 @@
           { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } });
         if (n !== seq.cam) return stopStream(stream);
         state.camStream = stream;
-        camVideo.srcObject = state.session ? null : stream;
+        // Toujours branchée à la vidéo de l'aperçu, même masquée : un flux que personne ne lit bloque les images de
+        // la vignette, qui ouvre la même caméra.
+        camVideo.srcObject = stream;
         stream.getVideoTracks()[0].onended = () => {
           showError('Webcam déconnectée.');
-          if (state.session) return;
+          if (state.session) return loseCamera();
           settings.cam.enabled = false;
           releaseCamera();
           render();
         };
-        if (!state.session) await answered(camVideo.play()); // ouverte mais sans image
+        if (state.session) camVideo.play().catch(() => {});
+        else await answered(camVideo.play()); // ouverte mais sans image
         await refreshDevices();
       } catch (e) {
         if (n !== seq.cam) return;
@@ -492,9 +495,24 @@
     return Compose.webcamRect(settings.cam, size.w, size.h, camAspect());
   };
 
+  // Vidéo d'une zone libre : à l'écran, la vignette reste dans le tracé ; l'aperçu la montre au même endroit.
+  function inShape(r) {
+    const region = previewRegion();
+    if (settings.mode !== 'video' || region.shape !== 'free') return r;
+    const size = regionSize(region);
+    const { x, y, w, h } = region.bbox;
+    const fitted = Fit.fitBubble({ x: r.x * size.w, y: r.y * size.h, width: r.w * size.w, height: r.h * size.h }, {
+      mode: 'set',
+      circle: settings.cam.shape === 'circle',
+      polygon: region.points.map(([px, py]) => [(px - x) / w * size.w, (py - y) / h * size.h]),
+      zone: { x: 0, y: 0, width: size.w, height: size.h },
+    });
+    return { x: fitted.x / size.w, y: fitted.y / size.h, w: fitted.width / size.w, h: fitted.height / size.h };
+  }
+
   function placeCamera() {
     if (!currentDisplay()) return;
-    const r = camRect(); // par rapport à la zone
+    const r = inShape(camRect()); // par rapport à la zone
     place(camBox, {
       x: zone.x + r.x * zone.w, y: zone.y + r.y * zone.h, w: r.w * zone.w, h: r.h * zone.h,
     });
@@ -516,7 +534,7 @@
     if (down.button !== 0) return;
     down.preventDefault();
     const resize = down.target.id === 'camHandle';
-    const start = camRect();
+    const start = inShape(camRect()); // là où la vignette est montrée
     const preview = $('preview').getBoundingClientRect();
     // taille de la zone à l'écran : les déplacements lui sont rapportés
     const bounds = { width: preview.width * zone.w, height: preview.height * zone.h };
@@ -546,7 +564,7 @@
   // La molette agrandit ou réduit la webcam autour de son centre.
   camBox.addEventListener('wheel', (e) => {
     e.preventDefault();
-    const r = camRect();
+    const r = inShape(camRect());
     const size = clamp(r.w * (e.deltaY < 0 ? 1.08 : 1 / 1.08), 0.05, 1);
     const k = size / r.w;
     moveCamera(size, r.x + r.w * (1 - k) / 2, r.y + r.h * (1 - k) / 2);
@@ -607,14 +625,137 @@
 
   function drawPause() {
     const { paused } = state.session.rec;
+    $('recSystem').hidden = !state.systemOn;
+    $('recMic').hidden = !state.micOn;
     $('pause').textContent = paused ? 'Reprendre' : 'Pause';
     $('dot').classList.toggle('paused', paused);
   }
 
+  // ---------- Barre d'enregistrement ----------
+
+  let notice = { text: '', until: 0 };
+  let barSent = 0;
+
+  function note(text) {
+    notice = { text, until: performance.now() + 5000 };
+    syncBar();
+  }
+
+  const barState = () => ({
+    elapsed: state.session.rec.elapsed(),
+    paused: state.session.rec.paused,
+    busy: stopping,
+    mic: state.micOn,
+    system: state.systemOn,
+    cam: settings.cam.enabled && !!state.camStream,
+    notice: performance.now() < notice.until ? notice.text : '',
+  });
+
+  function syncBar() {
+    if (!state.session) return;
+    barSent = performance.now();
+    api.barState(barState()).catch(() => {});
+  }
+
+  // Place et réglages de la vignette, d'après ceux choisis dans l'aperçu.
+  function camOptions(region) {
+    if (!settings.cam.enabled || !state.camStream) return null;
+    const size = regionSize(region);
+    const { width, height } = state.camStream.getVideoTracks()[0].getSettings();
+    return {
+      rect: Compose.webcamRect(settings.cam, size.w, size.h, width && height ? width / height : 16 / 9),
+      deviceId: settings.cam.deviceId || '',
+      shape: settings.cam.shape,
+      mirror: settings.cam.mirror,
+    };
+  }
+
+  async function toggleCam() {
+    settings.cam.enabled = !(settings.cam.enabled && state.camStream);
+    save();
+    setCamera();
+    await pending.cam;
+    if (state.session && !stopping) await api.camShow(camOptions(state.session.region));
+    syncBar();
+  }
+
+  // La webcam a disparu pendant la vidéo : plus de vignette, et le bouton de la barre s'éteint.
+  function loseCamera() {
+    releaseCamera();
+    api.camShow(null).catch(() => {});
+    syncBar();
+  }
+
+  function togglePause() {
+    const { rec } = state.session;
+    if (rec.paused) rec.resume();
+    else rec.pause();
+    drawPause();
+    drawClock();
+    syncBar();
+  }
+
+  // Jette la vidéo en cours et en commence une autre, avec les mêmes réglages.
+  async function restartRecording() {
+    const session = state.session;
+    const wasPaused = session.rec.paused;
+    if (!wasPaused) togglePause();
+    const yes = await api.confirmRestart();
+    if (state.session !== session || stopping) return; // arrêtée pendant la question
+    if (!yes) {
+      if (!wasPaused && session.rec.paused) togglePause();
+      return;
+    }
+    stopping = true;
+    syncBar();
+    clearInterval(clock);
+    try {
+      await session.rec.stop();
+      await api.recDiscard(session.rec.id);
+      state.session = null;
+      stopping = false;
+      await startRecording(session.region);
+    } catch (e) {
+      state.session = null;
+      stopping = false;
+      showError(`Impossible de recommencer : ${errorText(e)}`);
+      await endBar();
+      showSetup();
+    }
+  }
+
+  // Image de la zone, sans arrêter la vidéo ; la barre n'y est pas.
+  async function takePhoto() {
+    const { region } = state.session;
+    const png = await api.screenshot(region.displayId);
+    await api.savePhoto(await Compose.capture({ png, region, quality: 0, webcam: null }));
+    note('Photo enregistrée dans Images › Super Screen Recorder');
+  }
+
+  async function barCommand(command) {
+    if (!state.session || stopping) return;
+    if (command === 'camLost') return loseCamera();
+    if (command === 'barLost') return showError('La barre d’enregistrement s’est fermée : arrêtez la vidéo ici.');
+    try {
+      if (command === 'stop') await stopRecording();
+      else if (command === 'pause') togglePause();
+      else if (command === 'mic') { setMic(!state.micOn); syncBar(); await pending.mic; syncBar(); }
+      else if (command === 'system') { setSystem(!state.systemOn); syncBar(); await pending.system; syncBar(); }
+      else if (command === 'cam') await toggleCam();
+      else if (command === 'restart') await restartRecording();
+      else if (command === 'photo') await takePhoto();
+    } catch (e) {
+      showError(errorText(e));
+    }
+  }
+
+  // La barre disparaît et la fenêtre principale revient.
+  const endBar = () => api.barClose().catch((e) => showError(errorText(e)));
+
+  // ---------- Enregistrement ----------
+
   async function startRecording(region) {
-    const { systemOn, micOn } = state;
-    const useCam = settings.cam.enabled;
-    const cam = useCam ? { ...settings.cam, aspect: camAspect() } : null;
+    const { systemOn } = state;
     if (systemOn) closeMonitor();
     let rec;
     let broken = false; // erreur arrivée avant la fin du démarrage
@@ -628,11 +769,7 @@
         displayId: region.displayId,
         fps: settings.fps,
         systemAudio: systemOn,
-        webcam: useCam ? state.camStream : null,
-        onError: (kind, e) => {
-          if (kind === 'webcam') return showError(`Enregistrement de la webcam interrompu : ${errorText(e)}`);
-          interrupt(`Enregistrement interrompu : ${errorText(e)}`);
-        },
+        onError: (_kind, e) => interrupt(`Enregistrement interrompu : ${errorText(e)}`),
         onEnded: () => interrupt('La capture de l’écran s’est arrêtée.'),
         onAudioEnded: () => showError('Le son du PC s’est coupé : la suite de la vidéo sera sans ce son.'),
       });
@@ -640,34 +777,27 @@
       if (systemOn) openMonitor();
       throw e;
     }
-    state.session = { rec, region, cam, quality: settings.quality, fps: settings.fps, speed: settings.speed };
-    camVideo.srcObject = null; // pas d'aperçu à dessiner pendant l'enregistrement
+    state.session = { rec, region, quality: settings.quality, fps: settings.fps, speed: settings.speed };
+    notice = { text: '', until: 0 };
 
-    $('recSystem').hidden = !systemOn;
-    $('recMic').hidden = !micOn;
     $('time').textContent = '00:00';
-    $('pause').disabled = $('stop').disabled = $('brush').disabled = false;
-    $('brush').checked = false;
+    $('pause').disabled = $('stop').disabled = false;
     drawPause();
     showView('recording');
-    clock = setInterval(drawClock, 200);
-    if (broken) stopRecording();
-  }
-
-  async function setDraw(on) {
-    state.drawOn = on;
-    $('brush').checked = on;
+    clock = setInterval(() => {
+      drawClock();
+      drawPause(); // les sons peuvent être activés ou coupés en route
+      if (performance.now() - barSent >= 180) syncBar();
+    }, 200);
+    if (broken) return stopRecording();
     try {
-      if (on) await api.showDrawOverlay(state.session.region);
-      else await api.hideDrawOverlay();
+      await api.barOpen({ region, state: barState(), cam: camOptions(region) });
     } catch (e) {
-      state.drawOn = false;
-      $('brush').checked = false;
-      showError(`Pinceau indisponible : ${errorText(e)}`);
+      showError(errorText(e)); // la fenêtre principale reste là, avec Pause et Arrêter
     }
   }
 
-  async function buildJob({ rec, region, cam, quality, fps, speed }, durationMs) {
+  async function buildJob({ rec, region, quality, fps, speed }, durationMs) {
     const crop = Compose.cropPixels(region.bbox, rec.width, rec.height);
     const height = Compose.outputHeight(quality, crop.w, crop.h);
     const job = {
@@ -679,14 +809,6 @@
       fps,
     };
     if (Compose.isFree(region)) job.maskPng = await Compose.maskPng(region, crop.w, crop.h);
-    if (cam) {
-      job.webcam = {
-        ...Compose.webcamRect(cam, crop.w, crop.h, cam.aspect),
-        shape: cam.shape,
-        mirror: cam.mirror,
-        offsetMs: rec.offsetMs,
-      };
-    }
     return job;
   }
 
@@ -696,10 +818,10 @@
     const session = state.session;
     if (!session || stopping) return;
     stopping = true;
-    $('pause').disabled = $('stop').disabled = $('brush').disabled = true;
+    $('pause').disabled = $('stop').disabled = true;
+    syncBar();
     clearInterval(clock);
     try {
-      if (state.drawOn) await setDraw(false);
       const durationMs = await session.rec.stop();
       state.last = { id: session.rec.id, job: await buildJob(session, durationMs) };
     } catch (e) {
@@ -707,6 +829,7 @@
     }
     state.session = null;
     stopping = false;
+    await endBar(); // après l'arrêt : les dessins et la vignette sont filmés jusqu'au bout
     if (state.camStream) {
       if (state.camStream.getVideoTracks()[0].readyState === 'ended') {
         setCamera(); // débranchée pendant l'enregistrement : on la rouvre, ou on la désactive
@@ -714,6 +837,8 @@
         camVideo.srcObject = state.camStream;
         camVideo.play().catch(() => {});
       }
+    } else if (settings.cam.enabled) {
+      setCamera(); // perdue pendant la vidéo : on la rouvre, ou on la désactive
     }
     if (state.systemOn) openMonitor();
     if (state.last) await exportLast();
@@ -902,15 +1027,8 @@
   });
 
   $('go').addEventListener('click', go);
-  $('pause').addEventListener('click', () => {
-    const { rec } = state.session;
-    if (rec.paused) rec.resume();
-    else rec.pause();
-    drawPause();
-    drawClock();
-  });
+  $('pause').addEventListener('click', togglePause);
   $('stop').addEventListener('click', stopRecording);
-  $('brush').addEventListener('change', (e) => setDraw(e.target.checked));
 
   $('openFolder').addEventListener('click', () => api.showInFolder(state.last.path)
     .catch((e) => showError(errorText(e))));
@@ -942,10 +1060,13 @@
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', drawPreview);
   navigator.mediaDevices.addEventListener('devicechange', refreshDevices);
 
-  // le calque ou la barre du pinceau s'est fermé sans passer par le bouton
-  api.onDrawClosed(() => {
-    state.drawOn = false;
-    $('brush').checked = false;
+  api.onBarCommand(barCommand);
+  // la vignette a été déplacée ou redimensionnée : l'aperçu la retrouvera là
+  api.onCamMoved(({ x, y, w, h }) => {
+    settings.cam.size = w;
+    settings.cam.fx = w < 1 ? x / (1 - w) : 0;
+    settings.cam.fy = h < 1 ? y / (1 - h) : 0;
+    save();
   });
 
   api.onExportProgress((ratio) => {

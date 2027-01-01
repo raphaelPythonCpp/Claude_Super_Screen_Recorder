@@ -1,0 +1,79 @@
+/* Barre d'enregistrement (maquette 1). La fenêtre est opaque et prend la taille de #panel : celui-ci se
+   mesure sur son contenu, jamais sur la fenêtre. On la déplace par son fond. */
+body { background: var(--bar); font-size: 12px; -webkit-app-region: drag; }
+button, input { -webkit-app-region: no-drag; }
+
+/* le cadre suit la fenêtre, pas le contenu (largeurs de texte fractionnaires) */
+body::after { content: ""; position: fixed; inset: 0; border: 1px solid var(--line); pointer-events: none; }
+/* margin auto : reste centrée si le système impose une fenêtre plus large */
+#panel { display: flex; flex-direction: column; width: max-content; margin: 0 auto; padding: 1px; }
+.strip { display: flex; flex: none; align-items: center; justify-content: center; gap: 2px; padding: 5px 7px; }
+.strip + .strip { border-top: 1px solid var(--line); }
+.set { display: flex; align-items: center; gap: 2px; }
+#colors ~ .wheel-button, .swatch { margin: 0 2px; }
+#brush + #wheel { border-top: 1px solid var(--line); }
+
+.sep { flex: none; width: 1px; height: 22px; margin: 0 4px; background: var(--line); }
+.grip { display: flex; padding: 0 2px; cursor: move; opacity: .45; }
+.grip .icon { stroke-width: 2.6; }
+.btn.tool { flex: none; justify-content: center; width: 34px; height: 34px; padding: 0; }
+.btn.tool .thick { stroke-width: 3; }
+
+/* temps + point rouge : c'est le bouton Arrêter ; au survol il devient rouge et le point un carré */
+.stop { display: flex; flex: none; align-items: center; justify-content: center; gap: 7px; height: 34px;
+  margin: 0 3px; padding: 0 10px; font: inherit; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums;
+  color: var(--text); background: var(--button); border: 1px solid #e5141f; border-radius: 6px; cursor: pointer; }
+.stop:hover:enabled, .stop:focus-visible { background: #c8101b; border-color: #c8101b; color: #fff; }
+.stop:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.stop:disabled { opacity: .6; cursor: default; }
+.dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: #e5141f; }
+.stop:hover:enabled .dot, .stop:focus-visible .dot { background: #fff; border-radius: 2px; }
+.paused .dot { background: #888; }
+.paused #time { opacity: .65; }
+
+/* pause ou reprendre */
+.when-paused, .paused .when-running { display: none; }
+.paused .when-paused { display: inline; fill: currentColor; }
+
+/* micro, son du PC, webcam : trait vert si allumé, barré et grisé si éteint */
+.source { position: relative; }
+.btn.tool.source[aria-pressed="true"] { background: transparent; box-shadow: none; }
+.btn.tool.source[aria-pressed="true"]:hover:enabled { background: var(--button-hover); }
+.source[aria-pressed="true"]::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: 1px; height: 3px;
+  border-radius: 2px; background: #2e9e5b; }
+.source[aria-pressed="true"] .slash { display: none; }
+.source[aria-pressed="false"] .icon { opacity: .55; }
+
+/* message court : ne change pas la largeur de la barre horizontale */
+#notice { box-sizing: border-box; width: 0; min-width: 100%; padding: 5px 10px; border-top: 1px solid var(--line);
+  line-height: 16px; text-align: center; overflow-wrap: anywhere; }
+
+/* barre verticale : l'extension et le message se placent à côté */
+[data-orientation="v"] #panel { flex-direction: row; align-items: stretch; }
+[data-orientation="v"] .strip { flex-direction: column; justify-content: flex-start; padding: 7px 5px; }
+[data-orientation="v"] .strip + .strip { border-top: 0; border-left: 1px solid var(--line); }
+[data-orientation="v"] .set { flex-direction: column; }
+[data-orientation="v"] #colors ~ .wheel-button, [data-orientation="v"] .swatch { margin: 2px 0; }
+[data-orientation="v"] #brush + #wheel { align-self: center; border-top: 0; }
+[data-orientation="v"] .sep { width: 22px; height: 1px; margin: 4px 0; }
+[data-orientation="v"] .grip { padding: 0 0 2px; }
+[data-orientation="v"] .stop { flex-direction: column; gap: 5px; width: 40px; height: 46px; margin: 2px 0; padding: 0;
+  font-size: 12px; }
+[data-orientation="v"] .stop.long { font-size: 10px; letter-spacing: -.2px; }
+[data-orientation="v"] #notice { display: flex; flex: none; align-items: center; justify-content: center; width: 130px;
+  min-width: 0; padding: 8px; border-top: 0; border-left: 1px solid var(--line); }
+
+/* barre en bas ou à droite : extension et message avant la rangée principale */
+[data-flip="true"] #panel { flex-direction: column-reverse; }
+[data-flip="true"] .strip + .strip, [data-flip="true"] #brush + #wheel, [data-flip="true"] #notice {
+  border-top: 0; border-bottom: 1px solid var(--line); }
+[data-orientation="v"][data-flip="true"] #panel { flex-direction: row-reverse; }
+[data-orientation="v"][data-flip="true"] .strip + .strip, [data-orientation="v"][data-flip="true"] #notice {
+  border: 0; border-right: 1px solid var(--line); }
+[data-orientation="v"][data-flip="true"] #brush + #wheel { border: 0; }
+
+/* curseur d'épaisseur debout (épais en haut) */
+[data-orientation="v"] .range { writing-mode: vertical-lr; direction: rtl; width: 14px; height: 90px; }
+[data-orientation="v"] .range::-webkit-slider-runnable-track { width: 4px; height: 100%;
+  background: linear-gradient(0deg, var(--accent) var(--fill, 0%), var(--track) var(--fill, 0%)); }
+[data-orientation="v"] .range::-webkit-slider-thumb { margin-top: 0; margin-left: -4px; }

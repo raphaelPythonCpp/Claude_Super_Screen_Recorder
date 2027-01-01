@@ -1,4 +1,4 @@
-// Flux de l'écran, mélange et niveaux des sons, enregistrement écran + webcam envoyé au processus principal.
+// Flux de l'écran, mélange et niveaux des sons, enregistrement de l'écran envoyé au processus principal.
 (() => {
   'use strict';
 
@@ -64,6 +64,14 @@
   const sources = {}; // 'system' | 'mic' → {node, gain, analyser, data}
   const volumes = { system: 1, mic: 1 };
   let context = null;
+  let live = null; // { destination, used } : la piste son de la vidéo en cours
+
+  // Pendant une vidéo, un son activé rejoint la piste ; coupé, il la quitte.
+  function feed(source) {
+    if (!live) return;
+    source.gain.connect(live.destination);
+    live.used = true;
+  }
 
   function setSource(kind, stream) {
     const old = sources[kind];
@@ -82,6 +90,7 @@
     analyser.fftSize = 4096; // couvre presque tout l’intervalle entre deux affichages
     node.connect(gain).connect(analyser);
     sources[kind] = { stream, node, gain, analyser, data: new Float32Array(analyser.fftSize) };
+    feed(sources[kind]);
   }
 
   // Après un démarrage bloqué : un contexte audio neuf (son horloge peut rester figée).
@@ -110,19 +119,29 @@
     return Math.min(1, Math.max(0, 1 + db / 60));
   }
 
-  // Une seule piste contenant toutes les sources actives, ou null.
+  // La piste son de la vidéo : toujours présente (muette sans source), pour pouvoir activer un son en route.
   function mix() {
-    const active = Object.values(sources);
-    if (!active.length) return null;
-    const destination = context.createMediaStreamDestination();
-    for (const s of active) s.gain.connect(destination);
+    context = context || new AudioContext({ sampleRate: 48000 });
+    context.resume();
+    const current = { destination: context.createMediaStreamDestination(), used: false };
+    // sans rien de branché, la piste n'émet aucune donnée et MediaRecorder attend sans rien écrire
+    const silence = context.createConstantSource();
+    silence.offset.value = 0;
+    silence.connect(current.destination);
+    silence.start();
+    live = current;
+    Object.values(sources).forEach(feed);
     return {
-      track: destination.stream.getAudioTracks()[0],
+      track: current.destination.stream.getAudioTracks()[0],
+      get used() { return current.used; }, // faux : aucun son n'a été activé
       close() {
-        for (const s of active) {
-          try { s.gain.disconnect(destination); } catch { /* source déjà retirée */ }
+        if (live === current) live = null;
+        silence.stop();
+        silence.disconnect();
+        for (const s of Object.values(sources)) {
+          try { s.gain.disconnect(current.destination); } catch { /* source branchée après */ }
         }
-        destination.stream.getTracks().forEach((t) => t.stop());
+        current.destination.stream.getTracks().forEach((t) => t.stop());
       },
     };
   }
@@ -190,9 +209,9 @@
     };
   }
 
-  // options : {displayId, fps, systemAudio, webcam: MediaStream|null, onError(kind, error), onEnded(),
-  // onAudioEnded() : le son du PC s'est coupé}
-  async function start({ displayId, fps, systemAudio, webcam, onError, onEnded, onAudioEnded }) {
+  // options : {displayId, fps, systemAudio, onError(kind, error), onEnded(), onAudioEnded() : le son du PC
+  // s'est coupé}. La webcam n'a pas de piste : sa vignette est à l'écran, donc filmée.
+  async function start({ displayId, fps, systemAudio, onError, onEnded, onAudioEnded }) {
     const screen = await getDisplay({ displayId, systemAudio, fps });
     const tracks = [];
     let audio = null;
@@ -218,18 +237,11 @@
 
       const { width = 1920, height = 1080 } = video.getSettings();
       id = await window.api.recStart();
-      tracks.push(createTrack(id, 'screen', new MediaStream(audio ? [video, audio.track] : [video]), {
-        mimeType: mimeType(width, height, !!audio),
+      tracks.push(createTrack(id, 'screen', new MediaStream([video, audio.track]), {
+        mimeType: mimeType(width, height, true),
         videoBitsPerSecond: bitrate(width, height, fps),
         audioBitsPerSecond: 192000,
       }, onError));
-      if (webcam) {
-        const s = webcam.getVideoTracks()[0].getSettings();
-        tracks.push(createTrack(id, 'webcam', new MediaStream(webcam.getVideoTracks()), {
-          mimeType: mimeType(s.width || 1280, s.height || 720, false),
-          videoBitsPerSecond: bitrate(s.width || 1280, s.height || 720, 30),
-        }, onError));
-      }
       tracks.forEach((t) => t.start());
       let activeMs = 0;
       let since = tracks[0].startedAt;
@@ -249,8 +261,7 @@
         id,
         width,
         height,
-        hasAudio: !!audio,
-        offsetMs: webcam ? Math.round(tracks[1].startedAt - tracks[0].startedAt) : 0,
+        get hasAudio() { return audio.used; },
         elapsed,
         get paused() { return since === null; },
         pause() {

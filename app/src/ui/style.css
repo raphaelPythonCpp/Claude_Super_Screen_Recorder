@@ -165,10 +165,15 @@ body[data-mode="capture"] .video-only { display: none; }
   margin-top: auto;
   display: flex;
   justify-content: flex-end;
+  align-items: center;
   gap: var(--gap);
   padding: 8px 0 14px;
   background: var(--bg);
 }
+
+.credit { flex: 1; min-width: 0; align-self: center; margin: 0; }
+.credit strong { display: block; font-size: 14px; }
+.credit span { display: block; margin-top: 2px; font-size: 11px; color: var(--muted); }
 
 /* ---------- Icônes ---------- */
 

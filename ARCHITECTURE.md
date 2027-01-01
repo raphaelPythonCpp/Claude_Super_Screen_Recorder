@@ -8,10 +8,12 @@ JavaScript classiques (scripts simples, pas de modules ES côté fenêtres). `co
 
 | Fichiers | Rôle |
 |---|---|
-| `main.js`, `preload.js`, `src/main/export.js` | fenêtres, IPC, capture, enregistrement sur disque, ffmpeg |
+| `main.js`, `preload.js`, `src/main/export.js`, `recordings.js`, `fit.js` | fenêtres, IPC, capture, enregistrement sur disque, ffmpeg |
 | `src/ui/` (`index.html`, `ui.js`, `style.css`, `recorder.js`, `compose.js`) | fenêtre principale |
 | `src/select/` (`select.html`, `select.js`) | choix de la zone à la souris |
-| `src/draw/` (`overlay.html/.js`, `toolbar.html/.js`) | pinceau en direct pendant les vidéos |
+| `src/draw/` (`overlay.html/.js`, `theme.css`) | calque du pinceau en direct pendant les vidéos |
+| `src/bar/` (`bar.html/.js/.css`) | barre d'enregistrement |
+| `src/cam/` (`cam.html/.js/.css`) | vignette de la webcam pendant les vidéos |
 | `src/editor/` (`editor.html`, `editor.js`) | retouche d'une capture au pinceau |
 | `src/common/brush.js` | pinceau partagé (`window.Brush`) |
 
@@ -39,8 +41,6 @@ Fenêtre principale :
   Si annulé, la session est conservée (on peut rappeler `recExport`).
 - `recDiscard(id): Promise<void>`
 - `onExportProgress(cb(ratio 0..1))`
-- `showDrawOverlay(region): Promise<void>`, `hideDrawOverlay(): Promise<void>`
-- `onDrawClosed(cb())` : le pinceau s'est fermé sans `hideDrawOverlay` (fenêtre fermée seule, écran débranché)
 - `showInFolder(path): Promise<void>`
 
 `job` : `{durationMs (hors pauses), crop: {x,y,w,h} normalisé par rapport à la vidéo de l'écran,
@@ -53,11 +53,12 @@ Sélection (`select.html`, une fenêtre par écran) :
 - `getSelectOptions(): Promise<{shape, size?, displayId}>` (`displayId` = écran de cette fenêtre)
 - `selectDone(region|null)` (la première réponse ferme toutes les fenêtres ; Échap = `null`)
 
-Pinceau en direct (`overlay.html` transparent sur l'écran choisi, filmé ; `toolbar.html` petite fenêtre non filmée) :
+Pinceau en direct (`overlay.html` transparent sur l'écran choisi, filmé ; commandé depuis la barre) :
 - `getDrawRegion(): Promise<Region>` (overlay : ne dessiner que dans la zone, et en montrer le contour sans le filmer
   n'est pas nécessaire)
-- `setBrush(brush)` (toolbar), `onBrush(cb(brush))` (overlay) ; `mode: 'pass'` au départ.
-- `drawCommand('undo'|'clear')` (toolbar), `onDrawCommand(cb(cmd))` (overlay)
+- `setBrush(brush)` (barre), `onBrush(cb(brush))` (overlay) ; `mode: 'pass'` au départ.
+- `drawCommand('undo'|'clear')` (barre), `onDrawCommand(cb(cmd))` (overlay)
+- `onDrawLost(cb())` (barre) : le calque s'est fermé seul ; la barre replie le pinceau.
 
 Éditeur :
 - `getEditorImage(): Promise<Uint8Array>`
@@ -68,12 +69,14 @@ gomme par `destination-out`, coordonnées en pixels du canvas (tient compte de l
 
 ## Fonctionnement
 
-- Vidéo : la fenêtre principale enregistre l'écran (avec le son mélangé par WebAudio) et la webcam avec deux
-  `MediaRecorder`, envoie les morceaux au processus principal, puis ffmpeg fait en une passe : recadrage, masque,
-  webcam, qualité, vitesse (`setpts`, `atempo` enchaînés : voix naturelle), images par seconde constantes.
+- Vidéo : la fenêtre principale enregistre l'écran (avec le son mélangé par WebAudio ; la piste son existe toujours,
+  pour pouvoir activer un son en route) avec un `MediaRecorder`, envoie les morceaux au processus principal, puis
+  ffmpeg fait en une passe : recadrage, masque, qualité, vitesse (`setpts`, `atempo` enchaînés : voix naturelle),
+  images par seconde constantes. La webcam est filmée à l'écran (vignette) : `export.js` sait encore incruster une
+  piste webcam, qui n'est plus produite.
 - Capture : `compose.js` fait recadrage, masque (transparent en PNG), image de la webcam et qualité, puis ouvre
   l'éditeur.
-- Fenêtres principale et barre d'outils : `setContentProtection(true)` (absentes des captures).
+- Fenêtre principale et barre : `setContentProtection(true)` (absentes des captures).
 - ffmpeg : `resources/ffmpeg.exe` dans la version construite, sinon variable `FFMPEG`, sinon `ffmpeg` du système.
 
 ## Thème (ajout du 29/12/2026)
@@ -133,3 +136,77 @@ Compléments à l'interface et au fonctionnement ci-dessus :
 - Fermeture pendant un export : confirmation même si le fichier brut a déjà été enregistré. Page plantée pendant un
   export qui échoue ou dont la boîte « Enregistrer sous » est annulée : le processus principal propose le fichier brut.
 - Zone très fine : côtés d'au moins 16 px à l'export vidéo, sans déformation ; largeur de capture limitée à 8192.
+
+## Barre d'enregistrement (01/01/2027) — remplace la barre du pinceau (`src/draw/toolbar.*`)
+
+Demande : la fenêtre principale se cache au démarrage d'une vidéo ; une barre absente de la vidéo commande
+l'enregistrement. Planche `designs/planche_barre.png`, maquette 1 (style de la barre du pinceau, boutons de 34 px).
+La page principale reste le cerveau (elle tient l'enregistreur) ; le processus principal relaie.
+
+### Fenêtres (toutes `alwaysOnTop` niveau `screen-saver`, sans cadre)
+
+- `bar` (`src/bar/bar.html/.js/.css`) : une seule fenêtre **opaque**, `setContentProtection(true)`, qui contient la
+  barre ET ses extensions (pinceau, cercle chromatique) : tout se déplace ensemble. La page mesure son contenu et
+  demande la taille de la fenêtre (`barLayout`). Déplacée par son fond (`-webkit-app-region: drag`, boutons en
+  `no-drag`).
+- `cam` (`src/cam/cam.html/.js/.css`) : vignette de la webcam, fenêtre **transparente et filmée** (sans protection),
+  posée dans la zone enregistrée. La vidéo la montre telle qu'on la voit : plus de piste webcam séparée en mode vidéo.
+- `overlay` : calque du pinceau, inchangé (filmé).
+
+### La barre, dans l'ordre
+
+poignée · **temps + rond rouge = bouton Arrêter** (aucun autre bouton d'arrêt) · pause/reprendre | micro ·
+son du PC · webcam · pinceau | photo · recommencer · pivoter · masquer.
+Horizontale ou verticale. Extension du pinceau (dessous si horizontale, à côté si verticale) : souris, pinceau,
+gomme, couleurs **bleu, rouge, vert, blanc, noir** puis bouton **cercle chromatique**, épaisseur, annuler, tout
+effacer. Boutons activables : état visible (micro, son, webcam, pinceau ; barré ou grisé si éteint).
+Chaque bouton a un `title` et un `aria-label` en français.
+
+### `window.api` ajouté
+
+Fenêtre principale :
+- `barOpen({region, state, cam}): Promise<void>` : masque la fenêtre principale, crée `bar` (et `cam` si
+  `state.cam`). `cam` = `{rect: {x,y,w,h} normalisés par rapport à la zone, deviceId, shape: 'rect'|'circle',
+  mirror}`.
+- `barState(state): Promise<void>` ; `barClose(): Promise<void>` (détruit barre, vignette et calque, réaffiche la
+  fenêtre principale).
+- `onBarCommand(cb(command))` : `'stop'|'pause'|'mic'|'system'|'cam'|'restart'|'photo'` (`cam` : la page répond par
+  `barState` et `camShow(cam|null)`).
+- `camShow(cam|null): Promise<void>`, `onCamMoved(cb({x,y,w,h}))` (normalisés par rapport à la zone).
+- `confirmRestart(): Promise<boolean>`, `savePhoto(png): Promise<string>` (dossier Images, sans boîte de dialogue).
+
+Barre :
+- `getBarState(): Promise<{state, orientation: 'h'|'v'}>` ; `onBarState(cb(state))` ;
+  `onBarOrientation(cb('h'|'v'))`.
+- `barCommand(command)` ; `barLayout({width, height})` (taille du contenu en px CSS) ; `barRotate()` ; `barHide()`
+  (réafficher : Ctrl+Maj+F9).
+- `barDraw(on): Promise<void>` crée ou détruit le calque ; `setBrush(brush)` ; `drawCommand('undo'|'clear')`.
+- `state` = `{elapsed: ms hors pauses, paused, busy, mic, system, cam: booléens, canHide: booléen,
+  notice: '' ou message court à montrer (erreur non bloquante ou « Photo enregistrée »)}`. Envoyé 5 fois par
+  seconde et à chaque changement.
+
+Vignette :
+- `getCam(): Promise<{deviceId, shape, mirror}>` ; `onCam(cb(même objet))` ; seule la webcam (vidéo) lui est
+  accordée.
+- Zone libre : la vignette reste à l'intérieur du tracé (`src/main/fit.js`), sinon le masque de l'export la couperait.
+- `onBarCommand` reçoit aussi, du processus principal, `'camLost'` (vignette plantée) et `'barLost'` (barre fermée).
+- La piste son reçoit toujours une source muette : sans rien de branché, `MediaRecorder` n'écrit rien.
+- `camDrag(dx, dy)` : déplacement en px écran depuis le dernier appel ; `camScale(factor)` : agrandit ou réduit
+  autour du centre (molette, ou tirer le coin). Le processus principal la garde dans la zone enregistrée.
+  Pas de `-webkit-app-region` (il avalerait la molette), aucun bouton ni contour au survol (il serait filmé).
+
+### Orientation
+
+À la fin d'un déplacement : barre à moins de 80 px d'un bord gauche ou droit → verticale ; d'un bord haut ou bas →
+horizontale ; sinon inchangée. Le bouton « pivoter » force l'autre, jusqu'au prochain déplacement vers un bord.
+La fenêtre reste entière dans la zone de travail de son écran.
+
+Quand on la lâche (ou qu'on la pivote), le processus principal décide aussi le côté de l'extension : rangée principale
+dans la moitié basse (verticale : droite) → extension et message avant elle, et ce bord reste en place quand la fenêtre
+change de taille. Page : `onBarFlip(cb(booléen))`, `getBarState()` rend aussi `flip`.
+
+### Pinceau partagé
+
+`Brush.controls(brush, onChange, onLayout)` : pastilles `#colors`, bouton `#wheel-button`, panneau `#wheel` (créé par
+`brush.js` : disque des teintes, blanc au centre ; `onLayout()` après ouverture ou fermeture). Plus d'`input
+type="color"`. Même chose dans l'éditeur.

@@ -7,6 +7,10 @@ body { display: flex; flex-direction: column; background: var(--bg); }
 .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin: 10px 12px 0; padding: 6px 10px;
   background: var(--card); border: 1px solid var(--card-line); border-radius: var(--radius-large); }
 .bar .end { margin-left: auto; gap: 8px; }
+/* cercle chromatique : par-dessus l'image, sous les pastilles */
+.picker { position: relative; }
+#wheel { position: absolute; z-index: 1; top: calc(100% + 10px); left: 50%; transform: translateX(-50%);
+  background: var(--bar); border: 1px solid var(--line); border-radius: var(--radius-large); box-shadow: var(--shadow); }
 .work { flex: 1; min-height: 0; display: flex; overflow: hidden; padding: 12px; }
 /* damier : montre les parties transparentes d'une zone libre */
 .stage { position: relative; flex: none; margin: auto; width: 0; height: 0; box-shadow: 0 2px 10px #0002;

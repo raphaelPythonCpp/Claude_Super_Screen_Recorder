@@ -63,9 +63,10 @@ Vos captures et vidéos enregistrées sont conservées.
 
 - Captures et vidéos de l'écran entier, d'un rectangle ou d'une forme dessinée à la souris, de 480p à 8K.
 - Son du PC et micro au choix (aucun activé au départ).
-- Webcam incrustée : taille, position, forme.
+- Webcam incrustée : taille, position, forme ; pendant la vidéo, on la déplace et on l'agrandit à la souris.
+- Pendant la vidéo, la fenêtre se cache et une petite **barre, absente de la vidéo**, commande tout : arrêter (en cliquant sur le temps), pause, micro, son du PC, webcam, pinceau, photo, recommencer. Horizontale ou verticale ; `Ctrl+Maj+F9` la masque ou la rappelle.
 - Vitesse des vidéos réglable avant l'enregistrement, voix naturelle.
-- Pinceau pour annoter, gomme, couleur et épaisseur.
+- Pinceau pour annoter, gomme, couleurs (cinq pastilles et un cercle chromatique) et épaisseur.
 - Thème Auto, Clair ou Sombre. Interface en français.
 
 ## Licences
@@ -74,4 +75,7 @@ L'application contient Electron (licence MIT) et FFmpeg, version « essentials �
 
 ---
 
-<sub>Ce projet (application, installateur et ce README) a été entièrement généré par IA : Claude Sonnet 5.6 (Anthropic).</sub>
+## vibe codé par Raphaël Garivier en utilisant Claude Sonnet 5.6 (High et xHigh) de décembre 2026 à janvier 2027
+
+**Vibe codé :** tout le code (application, installateur, tests), l'icône, les images de démonstration et ce README.  
+**Fait par Raphaël lui-même :** seulement l'idée, la demande de départ, les choix de design et les demandes de modification.

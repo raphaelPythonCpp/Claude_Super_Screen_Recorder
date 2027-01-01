@@ -32,14 +32,37 @@ contextBridge.exposeInMainWorld('api', {
   recExport: (id, job) => invoke('recExport', id, job),
   recDiscard: (id) => invoke('recDiscard', id),
   onExportProgress: (callback) => subscribe('exportProgress', callback),
-  showDrawOverlay: (region) => invoke('showDrawOverlay', region),
-  hideDrawOverlay: () => invoke('hideDrawOverlay'),
-  onDrawClosed: (callback) => subscribe('drawClosed', callback),
+  barOpen: (options) => invoke('barOpen', options),
+  barState: (state) => invoke('barState', state),
+  barClose: () => invoke('barClose'),
+  onBarCommand: (callback) => subscribe('barCommand', callback),
+  camShow: (cam) => invoke('camShow', cam),
+  onCamMoved: (callback) => subscribe('camMoved', callback),
+  confirmRestart: () => invoke('confirmRestart'),
+  savePhoto: (png) => invoke('savePhoto', png),
   showInFolder: (path) => invoke('showInFolder', path),
 
   // sélection de la zone
   getSelectOptions: () => invoke('getSelectOptions'),
   selectDone: (region) => invoke('selectDone', region),
+
+  // barre d'enregistrement
+  getBarState: () => invoke('getBarState'),
+  onBarState: (callback) => subscribe('barState', callback),
+  onBarOrientation: (callback) => subscribe('barOrientation', callback),
+  onBarFlip: (callback) => subscribe('barFlip', callback),
+  onDrawLost: (callback) => subscribe('drawLost', callback),
+  barCommand: (command) => invoke('barCommand', command),
+  barLayout: (size) => invoke('barLayout', size),
+  barRotate: () => invoke('barRotate'),
+  barHide: () => invoke('barHide'),
+  barDraw: (on) => invoke('barDraw', on),
+
+  // vignette de la webcam
+  getCam: () => invoke('getCam'),
+  onCam: (callback) => subscribe('cam', callback),
+  camDrag: (dx, dy) => invoke('camDrag', dx, dy),
+  camScale: (factor) => invoke('camScale', factor),
 
   // pinceau en direct
   getDrawRegion: () => invoke('getDrawRegion'),

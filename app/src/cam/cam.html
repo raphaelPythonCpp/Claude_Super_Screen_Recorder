@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; media-src 'self' mediastream:">
+<title>Webcam</title>
+<link rel="stylesheet" href="cam.css">
+</head>
+<body>
+<video id="video" autoplay muted playsinline disablepictureinpicture></video>
+<div id="failed" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="12" height="10" rx="2"/><path d="M15 11l6-4v10l-6-4z M4 4l16 16"/></svg></div>
+<div id="corner"></div>
+<script src="cam.js"></script>
+</body>
+</html>
