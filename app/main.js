@@ -486,6 +486,7 @@ function showMain() {
 
 function setHidden(hidden) {
   if (!recording || !alive(recording.bar)) return;
+  if (hidden) barDrop(); // le relâchement n'arrivera pas
   recording.hidden = hidden;
   if (hidden) recording.bar.hide();
   else if (recording.sized) {
@@ -510,6 +511,7 @@ async function barOpen({ region, state, cam } = {}) {
   // « Recommencer » : la barre reste à sa place, les dessins sont effacés
   if (recording && alive(recording.bar) && recording.region.displayId === clean.displayId) {
     recording.region = clean;
+    barDrop(); // geste en cours abandonné
     recording.state = cleanState(state);
     sendToBar('barState', barState());
     if (draw && alive(draw.overlay)) draw.overlay.webContents.send('drawCommand', 'clear');
@@ -593,10 +595,31 @@ function barLayout(size) {
   }
   x = Math.round(between(x, area.x, Math.max(area.x, area.x + area.width - width)));
   y = Math.round(between(y, area.y, Math.max(area.y, area.y + area.height - height)));
+  // pendant un glisser : la suite du geste repart de la nouvelle place et de la nouvelle taille
+  if (recording.grabbed) {
+    recording.grabbed.x += x - old.x;
+    recording.grabbed.y += y - old.y;
+  }
+  recording.size = { width, height };
   bar.setResizable(true); // certains systèmes refusent sinon de changer la taille
   bar.setContentBounds({ x, y, width, height });
   bar.setResizable(false);
   showBar();
+}
+
+// Barre glissée : dx et dy partent du début du geste ; la taille reste celle demandée par la page (la relire à chaque
+// fois la ferait grossir sur certains écrans).
+function barDrag(dx, dy) {
+  if (!recording || !alive(recording.bar)) return;
+  recording.grabbed ??= recording.bar.getBounds();
+  const from = recording.grabbed;
+  recording.bar.setBounds({ ...from, ...recording.size, x: Math.round(from.x + finite(dx)), y: Math.round(from.y + finite(dy)) });
+}
+
+function barDrop() {
+  if (!recording?.grabbed) return;
+  recording.grabbed = null;
+  barMoved();
 }
 
 // La « rangée principale » (le temps et les boutons) : son épaisseur, en large ou en haut.
@@ -629,7 +652,7 @@ function setOrientation(orientation) {
 
 // Après un déplacement : verticale près d'un côté, horizontale près du haut ou du bas.
 function barMoved() {
-  if (!recording || !alive(recording.bar)) return;
+  if (!recording || recording.grabbed || !alive(recording.bar)) return;
   const b = recording.bar.getBounds();
   const area = electron.screen.getDisplayMatching(b).workArea;
   const side = Math.min(b.x - area.x, area.x + area.width - (b.x + b.width));
@@ -1117,6 +1140,8 @@ function registerHandlers() {
     if (alive(mainWindow)) mainWindow.webContents.send('barCommand', command);
   });
   handle('barLayout', bar, (_info, size) => barLayout(size));
+  handle('barDrag', bar, (_info, dx, dy) => barDrag(dx, dy));
+  handle('barDrop', bar, () => barDrop());
   handle('barRotate', bar, () => setOrientation(recording?.orientation === 'h' ? 'v' : 'h'));
   handle('barHide', bar, () => { if (recording?.canHide) setHidden(true); });
   handle('barDraw', bar, async (_info, on) => {

@@ -18,7 +18,7 @@ Windows 10 (version 2004 ou plus récente) ou Windows 11, 64 bits · gratuit
 
 À télécharger : installateur **134 Mo**, zip **187 Mo** · une fois installée : **438 Mo** (environ 1 Go libre pendant l'installation)
 
-⚠️ Pas encore essayée sur un vrai PC Windows.
+⚠️ Sur un vrai PC Windows : les captures d’écran fonctionnent ; la barre d’enregistrement vidéo vient d’être corrigée, pas encore revérifiée.
 
 ![Démonstration : choisir la zone, filmer, dessiner, enregistrer](images/demo.gif)
 
@@ -66,7 +66,7 @@ Vos captures et vidéos enregistrées sont conservées.
 - Captures et vidéos de l'écran entier, d'un rectangle ou d'une forme dessinée à la souris, de 480p à 8K.
 - Son du PC et micro au choix (aucun activé au départ).
 - Webcam incrustée : taille, position, forme ; pendant la vidéo, on la déplace et on l'agrandit à la souris.
-- Pendant la vidéo, la fenêtre se cache et une petite **barre, absente de la vidéo**, commande tout : arrêter (en cliquant sur le temps), pause, micro, son du PC, webcam, pinceau, photo, recommencer. Horizontale ou verticale ; `Ctrl+Maj+F9` la masque ou la rappelle.
+- Pendant la vidéo, la fenêtre se cache et une petite **barre, absente de la vidéo**, commande tout : arrêter (en cliquant sur le temps), pause, micro, son du PC, webcam, pinceau, photo, recommencer. Horizontale ou verticale, on la déplace par ses points (à gauche ou en haut) ; `Ctrl+Maj+F9` la masque ou la rappelle.
 - Vitesse des vidéos réglable avant l'enregistrement, voix naturelle.
 - Pinceau pour annoter, gomme, couleurs (cinq pastilles et un cercle chromatique) et épaisseur.
 - Thème Auto, Clair ou Sombre. Interface en français, anglais (UK) ou chinois simplifié, au choix (à la première ouverture : la langue de Windows). La langue se choisit aussi au début de l'installation.

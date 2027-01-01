@@ -72,7 +72,7 @@ body { font: var(--font); color: var(--text); user-select: none; }
 /* couleurs du pinceau : les pastilles sont créées par brush.js (leur fond est une donnée) */
 #colors { display: contents; }
 .swatch, #wheel-button { flex: none; width: var(--swatch-size); height: var(--swatch-size); padding: 0; border: 0;
-  border-radius: 50%; box-shadow: inset 0 0 0 1px var(--swatch-line); cursor: pointer; -webkit-app-region: no-drag; }
+  border-radius: 50%; box-shadow: inset 0 0 0 1px var(--swatch-line); cursor: pointer; }
 .swatch[aria-pressed="true"], #wheel-button.chosen { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* focus clavier distinct de la couleur choisie ; les deux restent visibles ensemble */
 .swatch:focus-visible, #wheel-button:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
@@ -84,8 +84,7 @@ body { font: var(--font); color: var(--text); user-select: none; }
 :root { --wheel-size: 128px; --wheel: radial-gradient(circle closest-side, #fff, #fff0),
   conic-gradient(from 90deg, #f00, #f0f 45deg, #00f 90deg, #0ff 135deg, #0f0 180deg, #ff0 240deg, #f00); }
 #wheel-button, .wheel-disc { background: var(--wheel); }
-#wheel { display: flex; flex: none; justify-content: center; align-items: center; padding: 8px;
-  -webkit-app-region: no-drag; }
+#wheel { display: flex; flex: none; justify-content: center; align-items: center; padding: 8px; }
 .wheel-disc { position: relative; width: var(--wheel-size); height: var(--wheel-size); border-radius: 50%;
   box-shadow: 0 0 0 1px var(--swatch-line); cursor: crosshair; touch-action: none; }
 .wheel-mark { position: absolute; box-sizing: border-box; width: 12px; height: 12px; margin: -6px;

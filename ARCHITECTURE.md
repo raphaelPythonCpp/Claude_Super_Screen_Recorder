@@ -148,8 +148,9 @@ La page principale reste le cerveau (elle tient l'enregistreur) ; le processus p
 
 - `bar` (`src/bar/bar.html/.js/.css`) : une seule fenêtre **opaque**, `setContentProtection(true)`, qui contient la
   barre ET ses extensions (pinceau, cercle chromatique) : tout se déplace ensemble. La page mesure son contenu et
-  demande la taille de la fenêtre (`barLayout`). Déplacée par son fond (`-webkit-app-region: drag`, boutons en
-  `no-drag`).
+  demande la taille de la fenêtre (`barLayout`). Déplacée par sa poignée (les points) seulement, par
+  `bar.js` (`barDrag(dx, dy)` depuis le début du geste, puis `barDrop()`), à la souris ou au doigt. **Pas de
+  `-webkit-app-region`** : sous Windows il avalait aussi les clics des boutons.
 - `cam` (`src/cam/cam.html/.js/.css`) : vignette de la webcam, fenêtre **transparente et filmée** (sans protection),
   posée dans la zone enregistrée. La vidéo la montre telle qu'on la voit : plus de piste webcam séparée en mode vidéo.
 - `overlay` : calque du pinceau, inchangé (filmé).
@@ -179,7 +180,7 @@ Fenêtre principale :
 Barre :
 - `getBarState(): Promise<{state, orientation: 'h'|'v'}>` ; `onBarState(cb(state))` ;
   `onBarOrientation(cb('h'|'v'))`.
-- `barCommand(command)` ; `barLayout({width, height})` (taille du contenu en px CSS) ; `barRotate()` ; `barHide()`
+- `barDrag(dx, dy)` ; `barDrop()` ; `barCommand(command)` ; `barLayout({width, height})` (taille du contenu en px CSS) ; `barRotate()` ; `barHide()`
   (réafficher : Ctrl+Maj+F9).
 - `barDraw(on): Promise<void>` crée ou détruit le calque ; `setBrush(brush)` ; `drawCommand('undo'|'clear')`.
 - `state` = `{elapsed: ms hors pauses, paused, busy, mic, system, cam: booléens, canHide: booléen,

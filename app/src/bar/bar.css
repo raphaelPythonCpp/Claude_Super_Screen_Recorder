@@ -1,7 +1,7 @@
 /* Barre d'enregistrement (maquette 1). La fenêtre est opaque et prend la taille de #panel : celui-ci se
-   mesure sur son contenu, jamais sur la fenêtre. On la déplace par son fond. */
-body { background: var(--bar); font-size: 12px; -webkit-app-region: drag; }
-button, input { -webkit-app-region: no-drag; }
+   mesure sur son contenu, jamais sur la fenêtre. On la déplace par sa poignée (bar.js). Pas de -webkit-app-region :
+   sous Windows, il avalait aussi les clics des boutons. */
+body { background: var(--bar); font-size: 12px; user-select: none; }
 
 /* le cadre suit la fenêtre, pas le contenu (largeurs de texte fractionnaires) */
 body::after { content: ""; position: fixed; inset: 0; border: 1px solid var(--line); pointer-events: none; }
@@ -14,7 +14,8 @@ body::after { content: ""; position: fixed; inset: 0; border: 1px solid var(--li
 #brush + #wheel { border-top: 1px solid var(--line); }
 
 .sep { flex: none; width: 1px; height: 22px; margin: 0 4px; background: var(--line); }
-.grip { display: flex; padding: 0 2px; cursor: move; opacity: .45; }
+.grip { display: flex; flex: none; align-self: stretch; align-items: center; justify-content: center; padding: 0 2px; cursor: move; touch-action: none;
+  opacity: .45; }
 .grip .icon { stroke-width: 2.6; }
 .btn.tool { flex: none; justify-content: center; width: 34px; height: 34px; padding: 0; }
 .btn.tool .thick { stroke-width: 3; }

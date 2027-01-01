@@ -56,6 +56,8 @@ contextBridge.exposeInMainWorld('api', {
   onDrawLost: (callback) => subscribe('drawLost', callback),
   barCommand: (command) => invoke('barCommand', command),
   barLayout: (size) => invoke('barLayout', size),
+  barDrag: (dx, dy) => invoke('barDrag', dx, dy),
+  barDrop: () => invoke('barDrop'),
   barRotate: () => invoke('barRotate'),
   barHide: () => invoke('barHide'),
   barDraw: (on) => invoke('barDraw', on),

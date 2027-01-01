@@ -106,6 +106,33 @@
     }
   }
 
+  // Déplacement à la souris ou au doigt, par la poignée seulement (les points). Les positions sont prises sur
+  // l'écran : la fenêtre bouge sous le pointeur.
+  const grip = document.querySelector('.grip');
+  let grab = null;
+  grip.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || !e.isPrimary) return; // un second doigt ne reprend pas le geste
+    e.preventDefault();
+    grab = { id: e.pointerId, x: e.screenX, y: e.screenY, moved: false };
+    grip.setPointerCapture(e.pointerId);
+  });
+  grip.addEventListener('pointermove', (e) => {
+    if (grab?.id !== e.pointerId) return;
+    const dx = Math.round(e.screenX - grab.x);
+    const dy = Math.round(e.screenY - grab.y);
+    if (!grab.moved && !dx && !dy) return;
+    grab.moved = true;
+    call(api.barDrag(dx, dy));
+  });
+  const release = (e) => {
+    if (grab?.id !== e.pointerId) return;
+    if (grab.moved) call(api.barDrop());
+    grab = null;
+  };
+  grip.addEventListener('pointerup', release);
+  grip.addEventListener('pointercancel', release);
+  grip.addEventListener('lostpointercapture', release);
+
   for (const button of commands) {
     button.addEventListener('click', () => call(api.barCommand(button.dataset.command)));
   }

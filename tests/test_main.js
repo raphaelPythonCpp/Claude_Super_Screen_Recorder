@@ -108,7 +108,7 @@ async function tests() {
       'recWrite', 'recExport', 'recDiscard', 'onExportProgress', 'showInFolder', 'setTheme', 'setLanguage', 'savedLanguage',
       'barOpen', 'barState', 'barClose', 'onBarCommand', 'camShow', 'onCamMoved', 'confirmRestart', 'savePhoto',
       'getBarState', 'onBarState', 'onBarOrientation', 'onBarFlip', 'onDrawLost', 'barCommand', 'barLayout', 'barRotate', 'barHide',
-      'barDraw',
+      'barDraw', 'barDrag', 'barDrop',
       'getCam', 'onCam', 'camDrag', 'camScale',
       'getSelectOptions', 'selectDone', 'getDrawRegion', 'setBrush', 'onBrush', 'drawCommand', 'onDrawCommand',
       'getEditorImage', 'editorChanged', 'savePng', 'copyPng'].sort();
@@ -120,7 +120,7 @@ async function tests() {
     for (const call of ['api.setBrush({color:"#000000",width:2,mode:"draw"})', 'api.getSelectOptions()',
       'api.selectDone(null)', 'api.getEditorImage()', 'api.getDrawRegion()', 'api.drawCommand("undo")',
       'api.getBarState()', 'api.barCommand("stop")', 'api.barLayout({width:100,height:40})', 'api.barRotate()',
-      'api.barHide()', 'api.barDraw(true)', 'api.getCam()', 'api.camDrag(1,1)', 'api.camScale(1.1)']) {
+      'api.barHide()', 'api.barDraw(true)', 'api.barDrag(1,1)', 'api.barDrop()', 'api.getCam()', 'api.camDrag(1,1)', 'api.camScale(1.1)']) {
       await assert.rejects(js(main, call), /Appel refusé/, call);
     }
   });
@@ -376,6 +376,30 @@ async function tests() {
     await assert.rejects(js(main, `api.barState(null)`), /invalide/);
     await closeBarNow();
     await js(main, `api.barState(${JSON.stringify(STATE)})`); // sans barre : sans effet
+  });
+
+  await test('barre glissée : elle suit le geste, garde la taille demandée en route et repart après un geste perdu', async () => {
+    await openBar();
+    const [bar] = await parts();
+    await js(bar, 'api.barLayout({ width: 400, height: 46 })');
+    const a = bar.getBounds();
+    await js(bar, 'api.barDrag(30, 200)');
+    assert.deepEqual(bar.getBounds(), { ...a, x: a.x + 30, y: a.y + 200 });
+    await js(bar, 'api.barLayout({ width: 400, height: 92 })'); // un message apparaît pendant le geste
+    await js(bar, 'api.barDrag(30, 200)');
+    assert.deepEqual(bar.getBounds(), { x: a.x + 30, y: a.y + 200, width: 400, height: 92 });
+    await js(bar, 'api.barDrop()');
+    // sans lâcher : masquer la barre abandonne le geste, le suivant repart de la place actuelle
+    await js(bar, 'api.barDrag(10, 10)');
+    const b = bar.getBounds();
+    await js(main, 'api.barClose()');
+    await openBar();
+    const [next] = await parts();
+    const c = next.getBounds();
+    await js(next, 'api.barDrag(5, 5)');
+    assert.deepEqual(next.getBounds(), { ...c, x: c.x + 5, y: c.y + 5 }, JSON.stringify(b));
+    await js(next, 'api.barDrop()');
+    await js(main, 'api.barClose()');
   });
 
   await test('barre : taille demandée par la page, centrée en haut, bord le plus proche gardé, dans l’écran', async () => {

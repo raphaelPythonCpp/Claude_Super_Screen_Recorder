@@ -50,6 +50,8 @@ FAKE = """
     barCommand: async (command) => log('barCommand', command),
     barLayout: async (size) => log('barLayout', size),
     barRotate: async () => log('barRotate'),
+    barDrag: async (dx, dy) => log('barDrag', [dx, dy]),
+    barDrop: async () => log('barDrop'),
     barHide: async () => log('barHide'),
     barDraw: async (on) => {
       log('barDraw', on);
@@ -415,6 +417,29 @@ def test_bar(browser):
             page.click(f"#{button}")
         check(f"barre {orientation} : chaque bouton envoie sa commande", calls(page, "barCommand")
               == ["stop", "pause", "mic", "system", "cam", "photo", "restart"], calls(page, "barCommand"))
+        # déplacement : par la poignée seulement ; aucune zone app-region (sous Windows, elle
+        # avalait les clics des boutons, ce qu'aucun clic de test ne montre)
+        check(f"barre {orientation} : aucune zone app-region", page.evaluate(
+            "[...document.querySelectorAll('*')].every((e) => getComputedStyle(e).webkitAppRegion !== 'drag')")
+            and not any("app-region:" in f.read_text(encoding="utf-8") for f in (SRC / "bar" / "bar.css", SRC / "draw" / "theme.css")))
+
+        def glisser(selecteur, dx, dy):
+            box = page.locator(selecteur).first.bounding_box()
+            x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+            page.mouse.move(x, y)
+            page.mouse.down()
+            page.mouse.move(x + dx, y + dy, steps=3)
+            page.mouse.up()
+
+        glisser(".grip", 40, 25)
+        drags = calls(page, "barDrag")
+        check(f"barre {orientation} : la poignée déplace puis lâche", drags and drags[-1] == [40, 25]
+              and len(calls(page, "barDrop")) == 1, (drags, len(calls(page, "barDrop"))))
+        glisser("#pause", 30, 30)
+        glisser(".sep", 30, 30)  # le fond de la barre ne la déplace pas
+        page.click(".grip")  # un simple clic ne déplace rien
+        check(f"barre {orientation} : ni un bouton, ni le fond, ni un simple clic ne déplacent", len(calls(page, "barDrag")) == len(drags)
+              and len(calls(page, "barDrop")) == 1, calls(page, "barDrag"))
         page.click("#rotate")
         page.click("#hide")
         check(f"barre {orientation} : pivoter et masquer", len(calls(page, "barRotate")) == 1
